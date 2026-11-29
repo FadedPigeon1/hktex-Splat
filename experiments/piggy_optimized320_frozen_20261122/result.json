@@ -1,0 +1,21 @@
+{
+  "scope": "Existing frozen HKS checkpoint under new shader; no optimizer updates or resumed training",
+  "intentional_changed_sources": [],
+  "gpu_operator_checks_passed": true,
+  "strict_native_equivalence": false,
+  "views": {
+    "heldout_left": {
+      "mse": 0.00013940724602434784,
+      "prior_mse": 0.00013940724602434784,
+      "matches_saved_evaluation": true
+    },
+    "heldout_right": {
+      "mse": 0.0005771506694145501,
+      "prior_mse": 0.0005771506694145501,
+      "matches_saved_evaluation": true
+    }
+  },
+  "status": "PASSED",
+  "parameters_unchanged": true,
+  "sources_unchanged": true
+}

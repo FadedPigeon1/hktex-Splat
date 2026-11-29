@@ -28,6 +28,7 @@ _PRESETS = {
         backend='both', resolution=128, kernels=5000, iterations=5000, seed=0,
         config_overlay=ROOT/'splatting_script/configs/converse_boundary_stop.yaml',
         supervision='camera', raster_backend='nvdiffrast', target_sampling='gpu',
+        hks_raster_io='fused',
         visibility='fresh', shared_initial_model=True, surface_adapter='direct',
         support_domain='spectral', surface_support_hops=16, corner_evaluation='parallel',
         density_policy='original', optimizer_policy='original',
@@ -103,6 +104,7 @@ def plan(args):
                '--visibility',args.visibility,'--visibility-cache-mib',str(args.visibility_cache_mib),
                '--target-sampling', args.target_sampling, '--max-target-texture-mib', str(args.max_target_texture_mib),
                '--raster-backend',args.raster_backend,'--raster-near',str(args.raster_near),
+               '--hks-raster-io', args.hks_raster_io,
                '--surface-support-hops',str(args.surface_support_hops),'--support-pruning',args.support_pruning,'--corner-evaluation',args.corner_evaluation,'--association-cache',args.association_cache,'--occupancy-threshold',str(args.occupancy_threshold)]
     common += ['--density-policy', args.density_policy, '--optimizer-policy', args.optimizer_policy,
                '--support-domain', args.support_domain]
@@ -253,14 +255,16 @@ def worker(args):
         if args.supervision == 'camera':
             from hktex_splatting.training.camera_supervision import CameraSupervision
             original = data.train_dataset
+            fused_raster_io = args.backend == 'hybrid' and args.hks_raster_io == 'fused'
             data.train_dataset = CameraSupervision(original, args.resolution, target_backend=args.target_sampling,
                 raster_backend=args.raster_backend,raster_near=args.raster_near, lighting=lighting_settings(args), camera_path=args.cameras_file,
                 visibility=args.visibility, visibility_cache_bytes=args.visibility_cache_mib*1024**2,
-                max_texture_bytes=args.max_target_texture_mib*1024**2)
+                max_texture_bytes=args.max_target_texture_mib*1024**2, fused_raster_io=fused_raster_io)
             data._camera_evaluation_dataset = CameraSupervision(original, args.resolution, views=HELDOUT_VIEWS,
                 target_backend=args.target_sampling, target_sampler=data.train_dataset.target_sampler,
                 raster_backend=args.raster_backend,raster_near=args.raster_near, lighting=lighting_settings(args), camera_path=args.cameras_file,
-                visibility=args.visibility, visibility_cache_bytes=args.visibility_cache_mib*1024**2)
+                visibility=args.visibility, visibility_cache_bytes=args.visibility_cache_mib*1024**2,
+                fused_raster_io=fused_raster_io)
         startup_phase('sampler_cache_setup')
         cls = RecordedUvTrainer if args.backend == 'native' else HksUvTrainer
         assert cls.optimise is BaseTrainer.optimise
@@ -398,6 +402,7 @@ def worker(args):
             device_visibility=args.raster_backend=='nvdiffrast' and args.backend=='hybrid',
             batch_identity_scope='camera metadata only; no per-step pixel fingerprint' if args.raster_backend=='nvdiffrast' else 'sample face/bary/target tensor contents',
             raster_validation=getattr(data.train_dataset.raster,'validation',None) if args.supervision=='camera' else None,
+            hks_raster_io=args.hks_raster_io if args.backend=='hybrid' and args.raster_backend=='nvdiffrast' else None,
             visibility=args.visibility if args.supervision == 'camera' else None,
             camera_geometry_builds=getattr(trainer,'camera_geometry_builds',0),
             camera_geometry_hits=getattr(trainer,'camera_geometry_hits',0),
@@ -669,6 +674,8 @@ def main(argv=None):
     parser.add_argument('--max-initial-psnr-drop-db',type=float,default=.5,help='Allowed initial validation PSNR drop vs native; not a final-quality guarantee')
     parser.add_argument('--allow-render-variation', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--raster-backend',choices=('cpu','nvdiffrast'),default='cpu',help='Optional fresh CUDA raster; both arms use identical raster policy')
+    parser.add_argument('--hks-raster-io', choices=('reference', 'fused'), default='reference',
+        help='Fuse HKS CUDA projection and raster buffer decoding; native uses reference I/O')
     parser.add_argument('--raster-near',type=float,default=.01,help='Explicit GPU clipping near plane, in mesh units; CPU reference keeps its original plane')
     parser.add_argument('--support-domain', choices=('graph','spectral'), default='graph',
         help='Graph uses approximate mesh hops; spectral uses global pixel KNN and shared triangle coefficients')
@@ -736,6 +743,8 @@ def main(argv=None):
     if args.density_policy!='original' or args.optimizer_policy!='original' or args.allow_render_variation:
         parser.error('HKS comparisons require original policies and strict validation')
     if not 0 < args.raster_near < float('inf'):parser.error('GPU near plane must be finite and positive')
+    if args.hks_raster_io == 'fused' and args.raster_backend != 'nvdiffrast':
+        parser.error('Fused HKS raster I/O requires --raster-backend nvdiffrast')
     if args.raster_backend == 'nvdiffrast' and (args.supervision != 'camera' or args.target_sampling != 'gpu' or args.visibility != 'fresh' or args.surface_adapter != 'direct'):
         parser.error('nvdiffrast requires camera supervision, GPU targets, fresh visibility and direct adapter')
     if args.raster_backend=='nvdiffrast' and args.resolution%8:parser.error('CUDA raster resolution must be a multiple of 8')

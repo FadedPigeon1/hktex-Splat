@@ -1,0 +1,423 @@
+{
+  "status": "COMPLETE",
+  "backend": "native",
+  "initial_identity": {
+    "model": "fc331e216257cbbfd5b1cc150d344ff61d7ae6e2d39ec70ecf33198ce8c62455",
+    "rng": "92298cde00d9d6cf72e86b1919ecaab8a8f821cd39de4c682780a0b6bf07dff1",
+    "sampler": "a51ad9ee4c1a460069eb1e05d3a1ed269248ccad439b710ccc2095ab03bd169f",
+    "evaluation": "4396f4bf0698ca3595a738bb5a662b57a5a90705c83fc44fa9f3b7931fecb121"
+  },
+  "completed_updates": 40,
+  "approximation_accepted": false,
+  "gpu_operator_checks_passed": true,
+  "initialization": {
+    "policy": "shared-camera-initial-model",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/hks_work_session_20261121_round2_hops16_smoke/native_verify/initial.pt",
+    "model_before_sha256": "fc331e216257cbbfd5b1cc150d344ff61d7ae6e2d39ec70ecf33198ce8c62455",
+    "copied_fields": [],
+    "model_after_sha256": "fc331e216257cbbfd5b1cc150d344ff61d7ae6e2d39ec70ecf33198ce8c62455"
+  },
+  "original_optimise_call_seconds": 25.86538117006421,
+  "memory": {
+    "allocated_bytes": 13286290432,
+    "reserved_bytes": 18400411648,
+    "scope": "Training after initial gates, before held-out evaluation/forward latency; PyTorch allocator only"
+  },
+  "final_kernel_count": 5000,
+  "kernel_count_trajectory": [
+    {
+      "step": 0,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 1,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 2,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 3,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 4,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 5,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 6,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 7,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 8,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 9,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 10,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 11,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 12,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 13,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 14,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 15,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 16,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 17,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 18,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 19,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 20,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 21,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 22,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 23,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 24,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 25,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 26,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 27,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 28,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 29,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 30,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 31,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 32,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 33,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 34,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 35,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 36,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 37,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 38,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 39,
+      "before": 5000,
+      "after": 5000
+    }
+  ],
+  "density_parameter_change_steps": [],
+  "density_parameter_replacement_steps": [],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "53dbc9cbff9134886a32e1a27d19132eadc79ceb25b5dd5a6624a4693840bd81",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "diagnostic_unvalidated": false,
+  "strict_render_gate_passed": true,
+  "diagnostic_render_variation_accepted": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": null,
+  "surface_optimization": null,
+  "supervision": "camera",
+  "raster_backend": "nvdiffrast",
+  "raster_near": 0.01,
+  "support_pruning": "none",
+  "corner_evaluation": "parallel",
+  "association_cache": "none",
+  "occupancy_threshold": 0,
+  "surface_support_hops": 16,
+  "allow_native_approximation": true,
+  "max_initial_psnr_drop_db": 0.5,
+  "device_visibility": false,
+  "batch_identity_scope": "camera metadata only; no per-step pixel fingerprint",
+  "raster_validation": {
+    "passed": true,
+    "interior_samples": 201,
+    "bary_max_abs": 1.1367979202425715e-07,
+    "scope": "32-square synthetic GPU setup check; raster edges are not bit-exact CPU coverage"
+  },
+  "visibility": "fresh",
+  "camera_geometry_builds": 0,
+  "camera_geometry_hits": 0,
+  "camera_workload": null,
+  "occupancy_stats": null,
+  "camera_selector_stats": null,
+  "target_sampling": "gpu",
+  "target_texture_validation": {
+    "passed": true,
+    "exact": true,
+    "materials": 1,
+    "device": "cuda:0",
+    "scope": "Setup nearest-texel lookup check; UV interpolation remains the original NumPy einsum",
+    "device_interpolation": {
+      "passed": true,
+      "exact": true,
+      "samples": 1024,
+      "scope": "First bounded device frame sample; not an exhaustive texel-boundary proof"
+    }
+  },
+  "target_texture_device_bytes": 205527616,
+  "target_timing_scope": "Host UV/target preparation and GPU enqueue; CUDA completion is covered by synchronized training/worker times",
+  "camera_data_stats": {
+    "frames": 40,
+    "raster_seconds": 0.04010956734418869,
+    "target_seconds": 0.03148323483765125,
+    "raster_calls": 40,
+    "visibility_hits": 0,
+    "visibility_invalidations": 0,
+    "visibility_bytes": 0
+  },
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 6.860941039398313,
+    "seed_and_mesh_data_setup": 0.5624586138874292,
+    "sampler_cache_setup": 1.87726672552526,
+    "trainer_model_and_spectral_setup": 3.883115604519844,
+    "controls_provenance_and_final_gpu_wait": 4.210593989118934
+  },
+  "loop_before_receipt_seconds": 13.192994806915522,
+  "initial_receipt_and_gates_seconds": 10.077089671045542,
+  "density_policy": "original",
+  "optimizer_policy": "original",
+  "density_configuration": [],
+  "density_events": [],
+  "training_plots": false,
+  "scope": "Camera rasterization (policy fresh), target lookup, image-space forward/backward, adaptive density and optimization. Complete worker includes setup/evaluation/saving; first frame and initial gates precede training interval. Unlit RGB, not relighting.",
+  "training_interval_seconds": 2.5952636804431677,
+  "loop_setup_and_initial_gates_seconds": 23.270117945969105,
+  "final_loss": 0.02377302758395672,
+  "batch_sequence_sha256": "0969b25fa53901446ec864f6dd45d42b52bbc8cb01ce63c486f7bef233dddb01",
+  "final_model_sha256": "1a551fc606ed69e404f0c129ee6a850c6808597bac9913f06fe83d20ab5c91ad",
+  "final_checkpoint_sha256": "420661796ee50dc4d65f8620c6547016a5f1d9069076d76d80074e815a4eaa30",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.013932437444415618,
+      "psnr_db": 18.559728982165748,
+      "exact_match": false,
+      "per_view": {
+        "heldout_left": {
+          "mse": 0.011033532209694386,
+          "psnr_db": 19.57285432835686,
+          "pixels": 3605,
+          "values": 10815
+        },
+        "heldout_right": {
+          "mse": 0.01953595131635666,
+          "psnr_db": 17.09165435660864,
+          "pixels": 1865,
+          "values": 5595
+        }
+      },
+      "scope": "Foreground-sample-weighted MSE across recorded held-out views of the same mesh"
+    },
+    "trained_backend": {
+      "mse": 0.013932437444415618,
+      "psnr_db": 18.559728982165748,
+      "exact_match": false,
+      "per_view": {
+        "heldout_left": {
+          "mse": 0.011033532209694386,
+          "psnr_db": 19.57285432835686,
+          "pixels": 3605,
+          "values": 10815
+        },
+        "heldout_right": {
+          "mse": 0.01953595131635666,
+          "psnr_db": 17.09165435660864,
+          "pixels": 1865,
+          "values": 5595
+        }
+      },
+      "scope": "Foreground-sample-weighted MSE across recorded held-out views of the same mesh"
+    }
+  },
+  "forward_only_latency": {
+    "median_seconds": 0.016059350222349167,
+    "samples_seconds": [
+      0.016061602160334587,
+      0.016059184446930885,
+      0.016057712957262993,
+      0.016059350222349167,
+      0.016118263825774193
+    ],
+    "warmup_calls": 1,
+    "profiled": false,
+    "scope": "Held-out camera/sample visibility fixed; fresh source preparation, support, coefficients and RGB; excludes raster/target/loss/backward"
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 52.88170258514583
+}

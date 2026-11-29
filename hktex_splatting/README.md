@@ -200,7 +200,8 @@ validate a larger one. `--support-domain graph` selects the older approximate
 hop-limited mode; it is not the policy used for the latest spectral result.
 
 `compare-128` expands to 128², 5,000 initial kernels, 5,000 updates, seed 0,
-shared native initialization, fresh nvdiffrast visibility/GPU texture targets,
+shared native initialization, fresh nvdiffrast visibility with fused HKS I/O,
+GPU texture targets,
 spectral support, direct adapter, parallel corners, original density/optimizers,
 the shared boundary-stop overlay, GGX roughness 0.112565, 2 GiB dispatch budget,
 64M contribution limit, 1,024 initial validation samples and no training plots.
@@ -226,6 +227,14 @@ HKS replaces field evaluation and adapts density contribution bookkeeping.
 Adaptive trajectories can diverge; compare recorded kernel counts and held-out
 quality, rather than assuming equal final parameters or constant kernel counts.
 The camera adapter is not a run of the complete original Mitsuba experiment.
+
+`python -m hktex_splatting.rendering.native_reference` is a standalone unlit
+saved-checkpoint baseline: it rasterizes a camera view, evaluates original HKTex
+at visible surface points, and saves RGB, visibility and timing artifacts. It is
+separate from HKS training. It uses the checkpoint's configured KNN settings;
+`--kernel-face-cache` optionally checks identity against an HKS cache, which is
+not required to render the native model. Native KNN evaluation stays batched,
+with surface inputs and RGB results transferred once per frame.
 
 ## Outputs and timing
 

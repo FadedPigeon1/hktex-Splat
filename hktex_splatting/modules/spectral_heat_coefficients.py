@@ -1,8 +1,12 @@
-"""Autograd wrappers for live spectral sources and three-corner heat/Gram coefficients.
+"""Connect the Triton spectral heat kernels to PyTorch autograd.
 
-Corner heat evaluation and first-order source gradients during rendering/training.
-Main API: fused_source_grid, fused_source_state, fused_coefficients.
-All learned values are refreshed each forward; only fixed spectral assets are reused."""
+Source preparation interpolates the fixed spectral archive at the current
+kernel locations, angles and anisotropies. For each supported kernel–triangle
+pair, coefficient evaluation produces three corner heat values and six
+inner products for the distance calculation. The custom adjoints propagate
+first-order gradients back to the live source parameters.
+"""
+from contextlib import nullcontext
 import torch
 from torch.autograd.function import once_differentiable
 import triton
@@ -36,11 +40,10 @@ class _SourceGrid(torch.autograd.Function):
         needs = ctx.needs_input_grad[2:4]
         ga = torch.empty_like(angle) if needs[0] else None
         gs = torch.empty_like(scale) if needs[1] else None
-        if grad is not None and len(angle) and any(needs):
-            dummy = angle.new_empty(1)
+        if len(angle) and any(needs):
             coefficient_gpu.source_grid_backward[(triton.cdiv(len(angle), 128),)](
                 rot, axis, angle, scale, gi, grad.contiguous(),
-                ga if ga is not None else dummy, gs if gs is not None else dummy,
+                ga if ga is not None else angle, gs if gs is not None else scale,
                 len(angle), *ctx.constants, *needs, 128, num_warps=4, enable_fp_fusion=False)
         return None, None, ga, gs, None, None, None, None
 
@@ -64,12 +67,14 @@ def fused_source_grid(rot, axis, angle, scale, *, scale_map='log1p',
 class _SourceState(torch.autograd.Function):
     """Fuse current source gathers and their first-order floating-input adjoints."""
     @staticmethod
-    def forward(ctx, vertices, bary, gi, gw, time, evals, evecs, embedding, eps):
+    def forward(ctx, vertices, bary, gi, gw, time, evals, evecs, embedding, eps, profile):
         n, modes, dim = len(vertices), evecs.shape[-1], embedding.shape[-1]
-        decay = bary.new_empty((n, modes)); phi = torch.empty_like(decay)
-        norm = bary.new_empty(n); source = bary.new_empty((n, dim))
+        decay = bary.new_empty((n, modes))
+        phi = torch.empty_like(decay)
+        norm = bary.new_empty(n)
+        source = bary.new_empty((n, dim))
         constants = (modes, dim, *evals.stride(), *evecs.stride(), *embedding.stride(),
-                     triton.next_power_of_2(modes), triton.next_power_of_2(dim))
+                     triton.next_power_of_2(modes), triton.next_power_of_2(dim), time.stride(0))
         if n:
             coefficient_gpu.source_forward[(n,)](vertices, bary, gi, gw, time,
                 evals, evecs, embedding, decay, phi, norm, source, *constants, eps,
@@ -77,13 +82,19 @@ class _SourceState(torch.autograd.Function):
         ctx.set_materialize_grads(False)
         bary_grad, grid_grad, time_grad = (ctx.needs_input_grad[i] for i in (1, 3, 4))
         nondifferentiable = []
-        if not (grid_grad or time_grad):nondifferentiable.append(decay)
-        if not (bary_grad or grid_grad):nondifferentiable.append(phi)
-        if not (bary_grad or grid_grad or time_grad):nondifferentiable.append(norm)
-        if not bary_grad:nondifferentiable.append(source)
-        if nondifferentiable:ctx.mark_non_differentiable(*nondifferentiable)
+        if not (grid_grad or time_grad):
+            nondifferentiable.append(decay)
+        if not (bary_grad or grid_grad):
+            nondifferentiable.append(phi)
+        if not (bary_grad or grid_grad or time_grad):
+            nondifferentiable.append(norm)
+        if not bary_grad:
+            nondifferentiable.append(source)
+        if nondifferentiable:
+            ctx.mark_non_differentiable(*nondifferentiable)
         ctx.save_for_backward(vertices, bary, gi, gw, time, evals, evecs, embedding, decay, phi)
         ctx.constants = constants
+        ctx.profile = profile
         return decay, phi, norm, source
 
     @staticmethod
@@ -92,18 +103,20 @@ class _SourceState(torch.autograd.Function):
         vertices, bary, gi, gw, time, evals, evecs, embedding, decay, phi = ctx.saved_tensors
         needs = tuple(ctx.needs_input_grad[i] for i in (1, 3, 4))
         grads = [torch.empty_like(t) if need else None for t, need in zip((bary, gw, time), needs)]
-        dummy = bary.new_empty(1)
-        incoming = tuple(g.contiguous() if g is not None else dummy for g in (gd, gp, gn, gz))
         if len(vertices) and any(needs):
-            coefficient_gpu.source_backward[(len(vertices),)](vertices, bary, gi, gw, time,
-                evals, evecs, embedding, decay, phi, *incoming,
-                *(g if g is not None else dummy for g in grads), *ctx.constants,
-                *(g is not None for g in (gd, gp, gn, gz)), *needs,
-                num_warps=4, enable_fp_fusion=False)
-        return None, grads[0], None, grads[1], grads[2], None, None, None, None
+            # Compile-time masks disable accesses to absent gradients.
+            incoming = tuple(g.contiguous() if g is not None else bary for g in (gd, gp, gn, gz))
+            scope = ctx.profile.stage('backward::spectral_source') if hasattr(ctx.profile, 'stage') else nullcontext()
+            with scope:
+                coefficient_gpu.source_backward[(len(vertices),)](vertices, bary, gi, gw, time,
+                    evals, evecs, embedding, decay, phi, *incoming,
+                    *(g if g is not None else bary for g in grads), *ctx.constants,
+                    *(g is not None for g in (gd, gp, gn, gz)), *needs,
+                    num_warps=4, enable_fp_fusion=False)
+        return None, grads[0], None, grads[1], grads[2], None, None, None, None, None
 
 
-def fused_source_state(vertices, bary, gi, gw, time, eigen):
+def fused_source_state(vertices, bary, gi, gw, time, eigen, *, profile=False):
     """Fresh decay/phi/normalizer/embedding with gradients to barycentrics, grid weights and time.
 
     Fixed spectral assets are borrowed, never copied or differentiated. Integer
@@ -121,14 +134,15 @@ def fused_source_state(vertices, bary, gi, gw, time, eigen):
         raise ValueError('Spectral assets must remain fixed')
     if any(t.dtype not in (torch.int32, torch.int64) or t.device != bary.device for t in (vertices, gi)):
         raise ValueError('Source/grid indices must be integer tensors on the source device')
+    # The usual fixed diffusion time is a stride-zero view. Read it directly.
     return _SourceState.apply(vertices.contiguous(), bary.contiguous(), gi.contiguous(), gw.contiguous(),
-        time.contiguous(), evals, evecs, embedding, eigen.knn_heat.config.eps)
+        time, evals, evecs, embedding, eigen.knn_heat.config.eps, profile)
 
 
 class _Coefficients(torch.autograd.Function):
     """Connect fused corner heat/Gram kernels to first-order source-parameter gradients."""
     @staticmethod
-    def forward(ctx, vertices, kernels, gi, gw, decay, phi, norm, source, evec, embedding, parallel):
+    def forward(ctx, vertices, kernels, gi, gw, decay, phi, norm, source, evec, embedding, parallel, profile):
         pairs = kernels.numel()
         heat = phi.new_empty((pairs, 3))
         metric = phi.new_empty((pairs, 6))
@@ -136,7 +150,8 @@ class _Coefficients(torch.autograd.Function):
         constants = (modes, dim, *evec.stride(), *embedding.stride(),
                      triton.next_power_of_2(modes), triton.next_power_of_2(dim))
         if pairs:
-            forward=coefficient_gpu.coefficients_forward_parallel if parallel else coefficient_gpu.coefficients_forward
+            forward = (coefficient_gpu.coefficients_forward_parallel if parallel
+                       else coefficient_gpu.coefficients_forward)
             forward[(pairs,)](
                 vertices, kernels, gi, gw, decay, phi, norm, source,
                 evec, embedding, heat, metric, *constants,
@@ -151,6 +166,7 @@ class _Coefficients(torch.autograd.Function):
             ctx.mark_non_differentiable(*nondifferentiable)
         ctx.save_for_backward(vertices, kernels, gi, gw, decay, phi, norm, source, evec, embedding, heat)
         ctx.constants = constants
+        ctx.profile = profile
         return heat, metric
 
     @staticmethod
@@ -161,27 +177,34 @@ class _Coefficients(torch.autograd.Function):
         needs = tuple(needed and (gh is not None if i < 4 else gm is not None)
                       for i, needed in enumerate(ctx.needs_input_grad[3:8]))
         gradients = [torch.zeros_like(t) if needed else None for t, needed in zip(tensors, needs)]
-        dummy = heat.new_empty(1)
-        pointers = [g if g is not None else dummy for g in gradients]
-        gh_pointer = gh.contiguous() if gh is not None else dummy
-        gm_pointer = gm.contiguous() if gm is not None else dummy
-        if kernels.numel() and any(needs) and (gh is not None or gm is not None):
-            with torch.profiler.record_function('spectral::fused_backward'):
+        if kernels.numel() and any(needs):
+            # Unused arguments are masked at compile time, so no dummy tensors
+            # need to be allocated for an absent gradient.
+            pointers = [g if g is not None else heat for g in gradients]
+            gh_pointer = gh.contiguous() if gh is not None else heat
+            gm_pointer = gm.contiguous() if gm is not None else heat
+            # The measured A100 layout covers the common 256-mode/64-D recipe.
+            tuned = (phi.is_cuda and ctx.constants[:2] == (256, 64)
+                     and torch.cuda.get_device_capability(phi.device) == (8, 0))
+            scope = ctx.profile.stage('backward::triangle_coefficients') if hasattr(ctx.profile, 'stage') else (
+                torch.profiler.record_function('spectral::fused_backward'))
+            with scope:
                 coefficient_gpu.coefficients_backward[(kernels.numel(),)](
                     vertices, kernels, gi, gw, decay, phi, norm, source, evec, embedding,
                     heat, gh_pointer, gm_pointer, *pointers, *ctx.constants, *needs,
-                    gh is not None, gm is not None, num_warps=4, enable_fp_fusion=False)
-        return None, None, None, *gradients, None, None, None
+                    gh is not None, gm is not None, num_warps=2 if tuned else 4, enable_fp_fusion=False)
+        return None, None, None, *gradients, None, None, None, None
 
 
-def fused_coefficients(vertices, kernels, state, eigen, *, layout='serial'):
+def fused_coefficients(vertices, kernels, state, eigen, *, layout='serial', profile=False):
     """Exact same intrinsic formulation; float32 outputs, first-order gradients.
 
     Floating-point reduction order can differ from eager PyTorch. The spectral
     archive/embedding are fixed, as in native HKTex. Their gradients and higher
     derivatives are explicitly unsupported.
     """
-    if layout not in ('serial','parallel'):raise ValueError('Unknown coefficient layout')
+    if layout not in ('serial', 'parallel'):
+        raise ValueError('Unknown coefficient layout')
     tensors = (state.grid_weights, state.decay, state.phi, state.normalizer,
                state.embedding, eigen._eigen_vec_knn, eigen._iso_embeddings)
     if any(t.dtype != torch.float32 or t.device != state.phi.device for t in tensors):
@@ -203,4 +226,4 @@ def fused_coefficients(vertices, kernels, state, eigen, *, layout='serial'):
     if vertices.shape != (kernels.numel(), 3) or state.embedding.shape[0] != state.phi.shape[0]:
         raise ValueError('Invalid coefficient/source geometry')
     return _Coefficients.apply(vertices.contiguous(), kernels.contiguous(), state.grid_ids.contiguous(),
-        *(t.contiguous() for t in tensors[:5]), eigen._eigen_vec_knn, eigen._iso_embeddings, layout=='parallel')
+        *(t.contiguous() for t in tensors[:5]), eigen._eigen_vec_knn, eigen._iso_embeddings, layout=='parallel', profile)

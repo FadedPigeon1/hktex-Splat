@@ -1,5 +1,57 @@
 # Fresh GPU camera training
 
+## Fused raster input and output for HKS
+
+`train_surface --preset compare-128` selects fused HKS raster I/O. Each frame
+calls nvdiffrast with the same triangles,
+camera projection and near plane. Projection computes the clip coordinates in
+one pass. Decoding flips the row order, converts face IDs, reconstructs the third
+barycentric coordinate and writes depth only when requested. The camera adapter compares
+the fixed CPU vertex and face arrays in parallel after submitting device work,
+and rejects any changed geometry before returning the frame. Native HKTex uses
+reference I/O. Use `--hks-raster-io reference` to select the earlier HKS I/O
+path for comparisons. Without the preset, reference I/O remains the default.
+
+The CPU BVH and the Numba reference command share one pixel raster kernel.
+The standalone NumPy raster remains the independent visibility reference
+used by the CUDA setup gate.
+
+```bash
+python -B -m splatting_script.experiments.train_surface \
+  --preset compare-128 --asset skull --backend hybrid --hks-raster-io fused \
+  --iterations 32 --profile-start 16 --profile-steps 8 --execute \
+  --output experiments/skull_fused_raster_smoke
+```
+
+On an A100, an isolated skull raster probe matched face IDs, barycentrics and
+depth exactly for six camera views at 64, 128, 256 and 512 pixels per side.
+At 128², warmed synchronized raster calls took 1.40–1.52 ms with reference I/O
+and about 1.10 ms with fused I/O. These timings exclude the camera dataset’s
+host mesh check, targets and training, and do not establish a training speedup.
+The setup gate checks the fused projection and decode against the reference.
+
+When profiling, `camera_rasterization` includes the mesh check, projection,
+nvdiffrast coverage/depth, and buffer decoding. The `camera_raster::` rows time
+those components individually. Each scope synchronizes the GPU, so the new
+parent total includes additional profiler overhead. Use separate unprofiled
+runs with identical setup to compare end-to-end speed.
+
+In the November 26 skull smoke run with fused GPU kernels and the old serial
+mesh check, the 1,024-sample RGB/gradient gate and 32 training updates completed.
+The eight profiled updates averaged 4.17 ms for
+the host mesh check, 0.22 ms for projection, 1.11 ms for nvdiffrast coverage
+and depth, and 0.07 ms for decoding. The inclusive raster scope took 5.65 ms.
+The dominant cost in this scope was checking the fixed CPU mesh, which is part
+of the safety checks in the training camera adapter.
+
+The final parallel check was verified through the camera dataset on the same
+GPU. Eight fresh frames matched the reference IDs and barycentrics exactly.
+In-place CPU vertex and face changes were both rejected before frame publication.
+Alternating warmed 128² visibility calls, including the mesh check, took
+5.76–5.87 ms with the reference path and 4.10–4.13 ms with the final fused path.
+These are camera-stage measurements on two skull views. A paired measurement
+of full training with the parallel mesh check remains open.
+
 The [distance optimization and cleanup report](HKS_OPTIMIZATION_REPORT.md)
 documents the subsequent compact exact reduction, removal of unused pixel
 embedding work, module splits and CPU/offline checks. Those changes have not

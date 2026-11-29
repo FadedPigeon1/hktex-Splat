@@ -1,39 +1,58 @@
-"""Fresh CUDA triangle rasterization through optional nvdiffrast.
+"""Rasterize fresh CUDA views with nvdiffrast.
 
-Clip-space projection and image-row orientation match this repository's camera
-basis. GPU raster edge/depth precision differs from the float64 CPU reference.
+The two I/O paths share the camera projection parameters and triangle raster.
+HKS can use Triton to fuse projection and decode top-down visibility buffers.
 """
 import math
 import numpy as np
 import torch
 
 
-def clip_positions(vertices,camera,near):
+def _projection_parameters(camera):
     from hktex_splatting.rendering.camera_raster import perspective_camera_basis
-    origin,basis=perspective_camera_basis(camera['position'],camera['target'])
-    relative=vertices-torch.tensor(origin,device=vertices.device,dtype=vertices.dtype)
-    rotation=torch.tensor(basis,device=vertices.device,dtype=vertices.dtype)
+
+    origin, basis = perspective_camera_basis(camera['position'], camera['target'])
+    tan_y = math.tan(math.radians(camera['fov_y_degrees']) / 2)
+    tan_x = tan_y * camera['width'] / camera['height']
+    return origin, basis, tan_x, tan_y
+
+
+def clip_positions(vertices, camera, near):
+    """Project vertices to clip coordinates using the Torch reference."""
+    origin, basis, tan_x, tan_y = _projection_parameters(camera)
+    relative = vertices - torch.tensor(origin, device=vertices.device, dtype=vertices.dtype)
+    rotation = torch.tensor(basis, device=vertices.device, dtype=vertices.dtype)
     # Camera geometry must not inherit the trainer's TF32 GEMM policy. Keep
     # explicit float32 products/sums rather than a potentially TF32 matmul.
-    xyz=(relative[:,0,None]*rotation[0]+relative[:,1,None]*rotation[1])+relative[:,2,None]*rotation[2]
-    ty=math.tan(math.radians(camera['fov_y_degrees'])/2);tx=ty*camera['width']/camera['height']
+    xyz = ((relative[:, 0, None] * rotation[0] + relative[:, 1, None] * rotation[1])
+           + relative[:, 2, None] * rotation[2])
     # Infinite far plane; explicit GPU near plane avoids catastrophic depth
     # quantization from the CPU prepass's extremely small near setting.
-    return torch.stack((xyz[:,0]/tx,xyz[:,1]/ty,xyz[:,2]-2*near,xyz[:,2]),1)
+    return torch.stack((xyz[:, 0] / tan_x, xyz[:, 1] / tan_y, xyz[:, 2] - 2 * near, xyz[:, 2]), dim=1)
 
 
 class CudaMeshRaster:
-    def __init__(self,vertices,faces,device='cuda',near=.01):
-        if not math.isfinite(near) or near <= 0:raise ValueError('GPU near plane must be finite and positive')
-        if not 0<len(faces)<2**24:raise ValueError('GPU raster requires nonempty float32-exact triangle IDs')
-        try:import nvdiffrast.torch as dr
-        except ImportError as exc:raise RuntimeError('Install optional nvdiffrast with a compatible CUDA toolkit; no silent CPU fallback') from exc
-        self.dr,self.near=dr,near
-        self.vertices=torch.tensor(np.asarray(vertices),device=device,dtype=torch.float32)
-        self.faces=torch.tensor(np.asarray(faces),device=device,dtype=torch.int32)
-        self.context=dr.RasterizeCudaContext(device=self.vertices.device)
-        self._versions=(self.vertices._version,self.faces._version)
-        self.validation=self.validate()
+    """Own the fixed device mesh and decode fresh visibility for each view."""
+
+    project = staticmethod(clip_positions)
+
+    def __init__(self, vertices, faces, device='cuda', near=.01):
+        if not math.isfinite(near) or near <= 0:
+            raise ValueError('GPU near plane must be finite and positive')
+        if not 0 < len(faces) < 2**24:
+            raise ValueError('GPU raster requires nonempty float32-exact triangle IDs')
+        try:
+            import nvdiffrast.torch as dr
+        except ImportError as exc:
+            raise RuntimeError(
+                'Install optional nvdiffrast with a compatible CUDA toolkit; no silent CPU fallback'
+            ) from exc
+        self.dr, self.near = dr, near
+        self.vertices = torch.tensor(np.asarray(vertices), device=device, dtype=torch.float32)
+        self.faces = torch.tensor(np.asarray(faces), device=device, dtype=torch.int32)
+        self.context = dr.RasterizeCudaContext(device=self.vertices.device)
+        self._versions = (self.vertices._version, self.faces._version)
+        self.validation = self.validate()
 
     @torch.no_grad()
     def validate(self):
@@ -47,8 +66,11 @@ class CudaMeshRaster:
         vertices=np.array([[-.6,-.5,1.],[.6,-.5,1.6],[0,.65,1.2],
                            [-.15,-.15,.5],[.15,-.15,.5],[0,.2,.5]],dtype=np.float32)
         faces=np.array([[0,1,2],[3,4,5]],dtype=np.int32)
-        clip=clip_positions(torch.tensor(vertices,device=self.vertices.device),camera,.01)
-        rast,_=self.dr.rasterize(self.context,clip[None],torch.tensor(faces,device=clip.device),resolution=[32,32],grad_db=False)
+        device_vertices = torch.tensor(vertices, device=self.vertices.device)
+        device_faces = torch.tensor(faces, device=self.vertices.device)
+        clip=clip_positions(device_vertices,camera,.01)
+        rast,_=self.dr.rasterize(self.context,clip[None],device_faces,resolution=[32,32],grad_db=False)
+        self.validate_io(device_vertices, camera, clip, rast)
         rast=rast[0].flip(0).cpu().numpy()
         actual=rast[:,:,3].astype(np.int64)-1
         bary=np.concatenate((rast[:,:,:2],1-rast[:,:,:2].sum(-1,keepdims=True)),-1)
@@ -68,15 +90,69 @@ class CudaMeshRaster:
         return dict(passed=True,interior_samples=int(interior.sum()),bary_max_abs=error,
             scope='32-square synthetic GPU setup check; raster edges are not bit-exact CPU coverage')
 
-    @torch.no_grad()
-    def buffers(self,camera):
-        if self._versions!=(self.vertices._version,self.faces._version):raise ValueError('Fixed raster geometry changed')
-        clip=clip_positions(self.vertices,camera,self.near)
-        rast,_=self.dr.rasterize(self.context,clip[None].contiguous(),self.faces,
-                                resolution=[camera['height'],camera['width']],grad_db=False)
+    def validate_io(self, vertices, camera, clip, raster):
+        """Reference I/O is checked by the visibility and barycentric checks."""
+
+    @staticmethod
+    def decode(rast, height, width, *, include_depth=True):
         # nvdiffrast stores bottom-up image rows; existing camera images are top-down.
-        rast=rast[0].flip(0)
-        ids=rast[:,:,3].long()-1
-        bary=torch.cat((rast[:,:,:2],1-rast[:,:,:2].sum(-1,keepdim=True)),-1)
-        bary=torch.where((ids>=0)[:,:,None],bary,0.)
-        return ids,bary,rast[:,:,2]
+        rast = rast[0].flip(0)
+        ids = rast[:, :, 3].long() - 1
+        uv = rast[:, :, :2]
+        bary = torch.cat((uv, 1 - uv.sum(-1, keepdim=True)), dim=-1)
+        bary = torch.where((ids >= 0)[:, :, None], bary, 0.)
+        return ids, bary, rast[:, :, 2] if include_depth else None
+
+    @torch.no_grad()
+    def buffers(self, camera, *, include_depth=True):
+        """Return top-down face IDs, barycentrics, and optional raster depth."""
+        if self._versions != (self.vertices._version, self.faces._version):
+            raise ValueError('Fixed raster geometry changed')
+        height, width = camera['height'], camera['width']
+        clip = self.project(self.vertices, camera, self.near)
+        raster = self.rasterize(clip, height, width)
+        return self.decode(raster, height, width, include_depth=include_depth)
+
+    def rasterize(self, clip, height, width):
+        raster, _ = self.dr.rasterize(self.context, clip[None].contiguous(), self.faces,
+                                      resolution=[height, width], grad_db=False)
+        return raster
+
+
+class HksCudaMeshRaster(CudaMeshRaster):
+    """Run the same coverage/depth rasterizer with fused device input/output."""
+
+    @staticmethod
+    def project(vertices, camera, near):
+        import triton
+        from hktex_splatting.triton.camera_raster import project_vertices
+
+        origin, basis, tan_x, tan_y = _projection_parameters(camera)
+        # Pass scalar camera parameters as kernel arguments. This avoids host
+        # tensor uploads and makes changed cameras use the same compiled kernel.
+        scalars = (*origin, *basis.flat, 1.0 / tan_x, 1.0 / tan_y, 2 * near)
+        clip = torch.empty((len(vertices), 4), device=vertices.device, dtype=vertices.dtype)
+        project_vertices[(triton.cdiv(len(vertices), 256),)](
+            vertices, clip, len(vertices), *map(float, scalars), 256,
+            enable_fp_fusion=False)
+        return clip
+
+    @staticmethod
+    def decode(raster, height, width, *, include_depth=True):
+        import triton
+        from hktex_splatting.triton.camera_raster import decode_pixels
+
+        ids = torch.empty((height, width), device=raster.device, dtype=torch.int64)
+        bary = torch.empty((height, width, 3), device=raster.device, dtype=raster.dtype)
+        depth = bary.new_empty((height, width)) if include_depth else None
+        decode_pixels[(triton.cdiv(height * width, 256),)](
+            raster, ids, bary, depth, height, width, 256, STORE_DEPTH=include_depth)
+        return ids, bary, depth
+
+    def validate_io(self, vertices, camera, clip, raster):
+        torch.testing.assert_close(self.project(vertices, camera, .01), clip, atol=0, rtol=0)
+        shape = camera['height'], camera['width']
+        reference = super().decode(raster, *shape)
+        torch.testing.assert_close(self.decode(raster, *shape), reference, atol=0, rtol=0)
+        torch.testing.assert_close(self.decode(raster, *shape, include_depth=False),
+                                   (*reference[:2], None), atol=0, rtol=0)

@@ -1,0 +1,177 @@
+{
+  "status": "COMPLETE",
+  "backend": "native",
+  "initial_identity": {
+    "model": "208122fec7abc5ef76586bf6a3df77c2ecf56fcd607c94276f7d65db2837590a",
+    "rng": "dddef5a7dc66d79ba1fbd94666dbb89644fa93f594cb30a8c1eb8560ff258f7a",
+    "sampler": "34c82ff3a00d57043c66bab09323bfb339803d68c2f25f747c39c593a2f1f9c7",
+    "evaluation": "015fb75c5cdebf1c66d45e88a0d7cfd38bfd23304e198853d6a6c4fb2e8edb3d"
+  },
+  "completed_updates": 1001,
+  "initialization": {
+    "policy": "shared-kernel-placement",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/surface_optimized_profile_20261120_173732/native_verify/initial.pt",
+    "model_before_sha256": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003",
+    "copied_fields": [
+      "_kernel_face_ids",
+      "_kernel_locations"
+    ],
+    "model_after_sha256": "208122fec7abc5ef76586bf6a3df77c2ecf56fcd607c94276f7d65db2837590a"
+  },
+  "original_optimise_call_seconds": 137.99956573732197,
+  "memory": {
+    "allocated_bytes": 5050563072,
+    "reserved_bytes": 5217714176
+  },
+  "final_kernel_count": 5000,
+  "density_parameter_change_steps": [
+    400,
+    500,
+    600,
+    700,
+    800
+  ],
+  "density_parameter_replacement_steps": [
+    400,
+    500,
+    600,
+    700,
+    800,
+    1000
+  ],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "3364c4a396c6ccffa87d0da8f673d9da14b9349340d8c043a63fdddf91c76d99",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": {
+    "start": 400,
+    "requested_steps": 4,
+    "stages": {
+      "prepare_knn": {
+        "calls": 4,
+        "wall_seconds": 2.212538681924343
+      },
+      "prepare_batch": {
+        "calls": 4,
+        "wall_seconds": 0.042887331917881966
+      },
+      "forward_knn": {
+        "calls": 4,
+        "wall_seconds": 0.00526592880487442
+      },
+      "compute_loss": {
+        "calls": 4,
+        "wall_seconds": 0.0003984849900007248
+      },
+      "density/0/pre_backward_step": {
+        "calls": 4,
+        "wall_seconds": 0.0008099060505628586
+      },
+      "density/1/pre_backward_step": {
+        "calls": 4,
+        "wall_seconds": 0.0009476058185100555
+      },
+      "backward": {
+        "calls": 4,
+        "wall_seconds": 0.3003665581345558
+      },
+      "density/0/post_backward_step": {
+        "calls": 4,
+        "wall_seconds": 0.00023655965924263
+      },
+      "density/1/post_backward_step": {
+        "calls": 4,
+        "wall_seconds": 0.11962650902569294
+      },
+      "optimizer/0": {
+        "calls": 4,
+        "wall_seconds": 0.0032295603305101395
+      },
+      "optimizer/1": {
+        "calls": 4,
+        "wall_seconds": 0.0035396572202444077
+      },
+      "reset_knn": {
+        "calls": 4,
+        "wall_seconds": 0.00254756398499012
+      }
+    },
+    "sample_reuse": [],
+    "scope": "Synchronized inclusive wall times; nested stages overlap. Do not sum rows. First prepare_knn receipt/setup is excluded. Sampling and scheduler calls are not separately timed. Diagnostic overhead is included in whole-run times; use a separate unprofiled run for performance."
+  },
+  "scope": "Inherited original training lifecycle plus receipt/validation/plot overhead. HKS sample packing and trace-tape work are included. No camera-render timing claim.",
+  "training_interval_seconds": 38.854938339442015,
+  "final_loss": 0.017029136419296265,
+  "batch_sequence_sha256": "39e20d457a14b5c4c19506fd5c87aa42b3f3c4b08f6b5fccf514571d22a78058",
+  "final_model_sha256": "51b6ee6f3bcc405277bec61eabd0c4679f526c19c76fb332ffca4fbc4296a1cc",
+  "final_checkpoint_sha256": "360a8cd04306b3eb0271b47b675d002ff9a99ddf7bffa9f1c8258b62ce1d3dbe",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.005659523420035839,
+      "psnr_db": 22.472201385578323,
+      "exact_match": false
+    },
+    "trained_backend": {
+      "mse": 0.005659523420035839,
+      "psnr_db": 22.472201385578323,
+      "exact_match": false
+    }
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 168.03612479008734
+}

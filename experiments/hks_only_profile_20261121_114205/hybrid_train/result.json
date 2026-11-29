@@ -1,0 +1,387 @@
+{
+  "status": "COMPLETE",
+  "backend": "hybrid",
+  "initial_identity": {
+    "model": "fc331e216257cbbfd5b1cc150d344ff61d7ae6e2d39ec70ecf33198ce8c62455",
+    "rng": "92298cde00d9d6cf72e86b1919ecaab8a8f821cd39de4c682780a0b6bf07dff1",
+    "sampler": "a51ad9ee4c1a460069eb1e05d3a1ed269248ccad439b710ccc2095ab03bd169f",
+    "evaluation": "f05957e27a619d91c8035f4c023af62d54387c662c09a3a6d809b553d3112b81"
+  },
+  "completed_updates": 40,
+  "initialization": {
+    "policy": "shared-camera-initial-model",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/hks_only_profile_20261121_114205/hybrid_verify/initial.pt",
+    "model_before_sha256": "fc331e216257cbbfd5b1cc150d344ff61d7ae6e2d39ec70ecf33198ce8c62455",
+    "copied_fields": [],
+    "model_after_sha256": "fc331e216257cbbfd5b1cc150d344ff61d7ae6e2d39ec70ecf33198ce8c62455"
+  },
+  "original_optimise_call_seconds": 67.693175168999,
+  "memory": {
+    "allocated_bytes": 2431639040,
+    "reserved_bytes": 12173967360
+  },
+  "final_kernel_count": 5000,
+  "density_parameter_change_steps": [],
+  "density_parameter_replacement_steps": [],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "04acabd358c5dde958b3e37801d26fc9569454f6ca28f0ffb3d02f45f4f6cde5",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "diagnostic_unvalidated": false,
+  "strict_render_gate_passed": true,
+  "diagnostic_render_variation_accepted": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": {
+    "start": 8,
+    "requested_steps": 8,
+    "stages": {
+      "camera_rasterization": {
+        "calls": 8,
+        "wall_seconds": 0.011458126915385947
+      },
+      "camera_target_lookup": {
+        "calls": 8,
+        "wall_seconds": 0.004986560990801081
+      },
+      "prepare_knn": {
+        "calls": 8,
+        "wall_seconds": 0.003477442980511114
+      },
+      "prepare_batch": {
+        "calls": 8,
+        "wall_seconds": 0.0005286559171508998
+      },
+      "sample_geometry": {
+        "calls": 8,
+        "wall_seconds": 0.012270334031200036
+      },
+      "renderer_preparation": {
+        "calls": 8,
+        "wall_seconds": 0.004363924061181024
+      },
+      "spectral::source_state": {
+        "calls": 8,
+        "wall_seconds": 0.010245960962492973
+      },
+      "selector::row_distance": {
+        "calls": 24,
+        "wall_seconds": 0.015691861044615507
+      },
+      "selector::row_cutoffs_and_output": {
+        "calls": 24,
+        "wall_seconds": 0.012757382995914668
+      },
+      "selector::candidate_selection_float64": {
+        "calls": 8,
+        "wall_seconds": 0.029860862996429205
+      },
+      "selector::count_and_scan": {
+        "calls": 8,
+        "wall_seconds": 0.0008960029226727784
+      },
+      "selector::allocation_metadata_read": {
+        "calls": 8,
+        "wall_seconds": 0.0003311400068923831
+      },
+      "selector::compact_csr": {
+        "calls": 8,
+        "wall_seconds": 0.00048134996904991567
+      },
+      "support::triangle_support": {
+        "calls": 8,
+        "wall_seconds": 0.03243188600754365
+      },
+      "spectral::triangle_coefficients": {
+        "calls": 8,
+        "wall_seconds": 0.008712738053873181
+      },
+      "support::kernel_triangle_tile_queue": {
+        "calls": 8,
+        "wall_seconds": 0.008324599039042369
+      },
+      "support::splat_forward": {
+        "calls": 8,
+        "wall_seconds": 0.003362463932717219
+      },
+      "support::training_contributions": {
+        "calls": 8,
+        "wall_seconds": 0.0012500760203693062
+      },
+      "forward_knn": {
+        "calls": 8,
+        "wall_seconds": 0.08566378999967128
+      },
+      "compute_loss": {
+        "calls": 8,
+        "wall_seconds": 0.0007714629755355418
+      },
+      "density/0/pre_backward_step": {
+        "calls": 8,
+        "wall_seconds": 0.0015349170134868473
+      },
+      "density/1/pre_backward_step": {
+        "calls": 8,
+        "wall_seconds": 0.0013619029778055847
+      },
+      "backward": {
+        "calls": 8,
+        "wall_seconds": 0.020033438981045038
+      },
+      "density/0/post_backward_step": {
+        "calls": 8,
+        "wall_seconds": 0.0003758200036827475
+      },
+      "density/1/post_backward_step": {
+        "calls": 8,
+        "wall_seconds": 0.0002502790011931211
+      },
+      "optimizer/0": {
+        "calls": 8,
+        "wall_seconds": 0.007155835017329082
+      },
+      "optimizer/1": {
+        "calls": 8,
+        "wall_seconds": 0.009231681004166603
+      },
+      "reset_knn": {
+        "calls": 8,
+        "wall_seconds": 0.004846448020543903
+      }
+    },
+    "sample_reuse": [
+      {
+        "step": 8,
+        "samples": 710,
+        "unique_triangles": 710,
+        "singleton_triangles": 710,
+        "samples_per_triangle": 1.0
+      },
+      {
+        "step": 9,
+        "samples": 933,
+        "unique_triangles": 932,
+        "singleton_triangles": 931,
+        "samples_per_triangle": 1.0010729613733906
+      },
+      {
+        "step": 10,
+        "samples": 570,
+        "unique_triangles": 570,
+        "singleton_triangles": 570,
+        "samples_per_triangle": 1.0
+      },
+      {
+        "step": 11,
+        "samples": 3819,
+        "unique_triangles": 2755,
+        "singleton_triangles": 1914,
+        "samples_per_triangle": 1.3862068965517242
+      },
+      {
+        "step": 12,
+        "samples": 710,
+        "unique_triangles": 710,
+        "singleton_triangles": 710,
+        "samples_per_triangle": 1.0
+      },
+      {
+        "step": 13,
+        "samples": 933,
+        "unique_triangles": 932,
+        "singleton_triangles": 931,
+        "samples_per_triangle": 1.0010729613733906
+      },
+      {
+        "step": 14,
+        "samples": 570,
+        "unique_triangles": 570,
+        "singleton_triangles": 570,
+        "samples_per_triangle": 1.0
+      },
+      {
+        "step": 15,
+        "samples": 3819,
+        "unique_triangles": 2755,
+        "singleton_triangles": 1914,
+        "samples_per_triangle": 1.3862068965517242
+      }
+    ],
+    "scope": "Synchronized inclusive wall times; nested stages overlap. Do not sum rows. First prepare_knn receipt/setup is excluded. Sampling and scheduler calls are not separately timed. Diagnostic overhead is included in whole-run times; use a separate unprofiled run for performance."
+  },
+  "surface_optimization": {
+    "fixed_bound_bytes": 39000000,
+    "fixed_bound_cache_budget_fallback": false,
+    "gpu_selector_batch_faces": 512,
+    "sample_layout": "rasterized_camera_pixels",
+    "selector_merge": "row-topk"
+  },
+  "supervision": "camera",
+  "raster_backend": "nvdiffrast",
+  "raster_near": 0.01,
+  "support_pruning": "prefix",
+  "corner_evaluation": "parallel",
+  "device_visibility": true,
+  "batch_identity_scope": "camera metadata only; no per-step pixel fingerprint",
+  "raster_validation": {
+    "passed": true,
+    "interior_samples": 201,
+    "bary_max_abs": 1.1367979202425715e-07,
+    "scope": "32-square synthetic GPU setup check; raster edges are not bit-exact CPU coverage"
+  },
+  "visibility": "fresh",
+  "camera_geometry_builds": 0,
+  "camera_geometry_hits": 0,
+  "camera_workload": {
+    "visible_pixels": 3819,
+    "visible_triangles": 2755,
+    "pixels_per_triangle": 1.3862068965517242,
+    "screen_tiles": 64,
+    "scope": "Most recent HKS camera frame; not a whole-run average"
+  },
+  "camera_selector_stats": {
+    "backend": "resident",
+    "dynamic_topology_policy": "fresh_each_forward",
+    "dynamic_cache_hits": 0,
+    "support_id_d2h_bytes": 0,
+    "dynamic_h2d_bytes": 0,
+    "explicit_d2h_calls": 1,
+    "transfer_bytes": 32,
+    "allocation_metadata_bytes": 32,
+    "allocation_syncs": 1,
+    "candidate_chunks": 22,
+    "retained_pairs": 240031,
+    "geometry_reused": false,
+    "dispatch_reused": false,
+    "coefficient_topology_reused": false,
+    "metadata_backend": "triton_block_scan",
+    "support_selector": "fused",
+    "fused_chunks": 6,
+    "source_count": 5000,
+    "distance_layout": "face4_source16",
+    "row_radix_fallback": null,
+    "pruning_requested": "prefix",
+    "pruning_used": true,
+    "pruning_unused_reason": null,
+    "selector_fallback": null,
+    "native_distance_fallback": null,
+    "native_topk_fallback": null,
+    "selection_algorithm": "row_topk",
+    "selection_tie_policy": "distance_then_source_id",
+    "source_tile_size": null
+  },
+  "target_sampling": "gpu",
+  "target_texture_validation": {
+    "passed": true,
+    "exact": true,
+    "materials": 1,
+    "device": "cuda:0",
+    "scope": "Setup nearest-texel lookup check; UV interpolation remains the original NumPy einsum",
+    "device_interpolation": {
+      "passed": true,
+      "exact": true,
+      "samples": 710,
+      "scope": "First bounded device frame sample; not an exhaustive texel-boundary proof"
+    }
+  },
+  "target_texture_device_bytes": 205527616,
+  "target_timing_scope": "Host UV/target preparation and GPU enqueue; CUDA completion is covered by synchronized training/worker times",
+  "camera_data_stats": {
+    "frames": 40,
+    "raster_seconds": 0.042167344101471826,
+    "target_seconds": 0.03358482292969711,
+    "raster_calls": 40,
+    "visibility_hits": 0,
+    "visibility_invalidations": 0,
+    "visibility_bytes": 0
+  },
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 23.80835590598872,
+    "seed_and_mesh_data_setup": 0.6158809790213127,
+    "sampler_cache_setup": 2.5963016979803797,
+    "trainer_model_and_spectral_setup": 5.165975170006277,
+    "controls_provenance_and_final_gpu_wait": 4.379339391016401
+  },
+  "loop_before_receipt_seconds": 13.447580912994454,
+  "initial_receipt_and_gates_seconds": 49.60555882300832,
+  "density_policy": "original",
+  "optimizer_policy": "original",
+  "density_configuration": [],
+  "density_events": [],
+  "training_plots": false,
+  "scope": "Camera rasterization (policy fresh), target lookup, image-space forward/backward, adaptive density and optimization. Complete worker includes setup/evaluation/saving; first frame and initial gates precede training interval. Unlit RGB, not relighting.",
+  "training_interval_seconds": 4.639994438999565,
+  "loop_setup_and_initial_gates_seconds": 63.053181180002866,
+  "final_loss": 0.02672654576599598,
+  "batch_sequence_sha256": "af9887335631934ea2e37f81ba58a3c7b47a3119d1543291291d9428c90ed470",
+  "final_model_sha256": "cdedc2357725f5a19cb53cccffa69be5d4b69ac3f7dc33f85902d89c033466b5",
+  "final_checkpoint_sha256": "b170e8c5a6c60f076fb2e7f3da9d66a0f3fa5077406ca55cb32f6417eb0020b2",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.01135762594640255,
+      "psnr_db": 19.447124385305614,
+      "exact_match": false
+    },
+    "trained_backend": {
+      "mse": 0.011203177273273468,
+      "psnr_db": 19.506587919224465,
+      "exact_match": false
+    }
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 112.97131511199404
+}

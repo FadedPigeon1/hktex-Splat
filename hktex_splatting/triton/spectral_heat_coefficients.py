@@ -95,7 +95,8 @@ def source_forward(VERT, BARY, GI, GW, TIME, EVAL, EVEC, EMBED,
                    LS0: tl.constexpr, LS1: tl.constexpr,
                    ES0: tl.constexpr, ES1: tl.constexpr, ES2: tl.constexpr,
                    IS0: tl.constexpr, IS1: tl.constexpr,
-                   BM: tl.constexpr, BD: tl.constexpr, EPS: tl.constexpr):
+                   BM: tl.constexpr, BD: tl.constexpr, TIME_STRIDE: tl.constexpr,
+                   EPS: tl.constexpr):
     """Gather each live source once; no learned state survives this forward."""
     k = tl.program_id(0)
     mode = tl.arange(0, BM)
@@ -111,7 +112,7 @@ def source_forward(VERT, BARY, GI, GW, TIME, EVAL, EVEC, EMBED,
     phi = tl.sum(((r0*b0+r1*b1)+r2*b2)*gw[:, None], 0)
     ev = tl.load(EVAL+gi[:, None]*LS0+mode[None, :]*LS1, mode[None, :] < MODES, 0.)
     vals = tl.sum(ev*gw[:, None], 0)
-    t = tl.load(TIME+k)
+    t = tl.load(TIME+k*TIME_STRIDE)
     decay = libdevice.exp(-vals*t)
     tl.store(PHI+k*MODES+mode, phi, mode < MODES)
     tl.store(DECAY+k*MODES+mode, decay, mode < MODES)
@@ -130,7 +131,7 @@ def source_backward(VERT, BARY, GI, GW, TIME, EVAL, EVEC, EMBED,
                     LS0: tl.constexpr, LS1: tl.constexpr,
                     ES0: tl.constexpr, ES1: tl.constexpr, ES2: tl.constexpr,
                     IS0: tl.constexpr, IS1: tl.constexpr,
-                    BM: tl.constexpr, BD: tl.constexpr,
+                    BM: tl.constexpr, BD: tl.constexpr, TIME_STRIDE: tl.constexpr,
                     HAS_D: tl.constexpr, HAS_P: tl.constexpr,
                     HAS_N: tl.constexpr, HAS_Z: tl.constexpr,
                     NEED_B: tl.constexpr, NEED_W: tl.constexpr, NEED_T: tl.constexpr):
@@ -147,7 +148,7 @@ def source_backward(VERT, BARY, GI, GW, TIME, EVAL, EVEC, EMBED,
     gn = tl.load(GN+k) if HAS_N else 0.
     gd = gd+gn*p*p
     gp = gp+gn*2*d*p
-    t = tl.load(TIME+k)
+    t = tl.load(TIME+k*TIME_STRIDE)
     gl = -t*d*gd
     ev = tl.load(EVAL+gi[:, None]*LS0+mode[None, :]*LS1, mode[None, :] < MODES, 0.)
     index = gi[:, None]*ES0+mode[None, :]*ES2

@@ -1,0 +1,893 @@
+{
+  "status": "COMPLETE_DIFFERENT_WORKLOADS",
+  "backend": "native",
+  "checkpoint_sha256": "23e9eaff151a16146ed126979c407c6dedbb7d36929c47ad010128f26f00841c",
+  "checkpoint_metadata": {
+    "resolved_config.json": "c37a1db4bdfd121696e3e855a3a19d9db781ff5a40fa1f20f1cd601e7c946f49",
+    "manifest.json": "7784da7374b25e171d09d248765ec85309c6acc3c446932c4650f85c13f5d515"
+  },
+  "model_sha256": "949a33b216bbf011df83d42c9e6c3b69aa95c320440f88054f29cd9a1aec95c3",
+  "cameras": [
+    {
+      "position": [
+        0,
+        0.3,
+        3
+      ],
+      "target": [
+        -0.12,
+        0.12,
+        0
+      ],
+      "fov_y_degrees": 45,
+      "purpose": "Logo-bearing side, full silhouette",
+      "width": 64,
+      "height": 64,
+      "view": "side",
+      "projection": "perspective",
+      "pixel_sampling": "center",
+      "background": "black",
+      "up": [
+        -0.0023918714986098737,
+        0.9982077054198543,
+        -0.05979678746524685
+      ],
+      "near": 0.01
+    }
+  ],
+  "camera_checks": {
+    "side": {
+      "passed": true,
+      "max_direction_error": 9.061253103403999e-08
+    }
+  },
+  "settings": {
+    "renderer": {
+      "n_rotating_frames": 5,
+      "point_batching": 512,
+      "camera_config": {
+        "camera_distance": 3.7,
+        "azimuth_deg": 180.0,
+        "elevation_deg": 0.0,
+        "camera_type": "perspective",
+        "img_width": 64,
+        "img_height": 64,
+        "sampler_type": "multijitter",
+        "sample_count": 4,
+        "fov": 40.0,
+        "aperture_radius": null,
+        "focus_distance": null,
+        "near_clip": 0.01,
+        "far_clip": 1000.0,
+        "tile_size": null,
+        "tile_size_heatkernels": null
+      },
+      "emitter_config": {
+        "envmap_path": null,
+        "envmap_scale": 1.0,
+        "radiance": 1.0
+      },
+      "integrator_config": {
+        "type": "path",
+        "hide_emitters": false
+      },
+      "ground_plane_config": {
+        "activated": true,
+        "rotation_axis": [
+          1,
+          0,
+          0
+        ],
+        "rotation_angle": -90,
+        "scale": 10,
+        "translation": [
+          0,
+          0,
+          -0.1
+        ],
+        "checkerboard": false,
+        "plane_colour": [
+          0.3,
+          0.3,
+          0.3
+        ]
+      },
+      "mitsuba_mesh_config": {
+        "twosided": false
+      }
+    },
+    "denoise": true,
+    "material": "original principled HKTex texture",
+    "original_calls": "HeatKernelsRendererKNN.mesh_to_mitsuba -> make_scene -> render; prepare_knn/reset_knn; flush_cache"
+  },
+  "sources": {
+    "hktex/__init__.py": "2a368e6851c011c8a19914c806f93a72cb9861b02341370853428adaa69ed1d2",
+    "hktex/data/__init__.py": "3688641c091e7437d36ef2e10cd3c5d94c2dadbcb7cc025e4767b16a4689b436",
+    "hktex/data/base.py": "0f54cc8775933edce9ce47ae9dfceab8ca4a2ce8caa51d527f2438e9615b9293",
+    "hktex/data/camera_sampler.py": "71730066432249bbb01008626239e9c28f6e6d873ca3d2cf09a3d349d9a6a766",
+    "hktex/data/importance_sampling_strategy.py": "62890132231b3124f09c3d97376145417773725a0e79fa53ac01d111ad0f0bf9",
+    "hktex/data/known_heat_vertex_colours.py": "cc1e30a865e1005a3d0b7cce717584360a42373aa6516030ba57eec8a90c9523",
+    "hktex/data/objaverse_downloader.py": "d85f1b0cec01b7fe56aeb378e541fd34a610bf063dbd309b5506b27081f892c4",
+    "hktex/data/uv_texture_sampler.py": "7011ed9725835f5b274ec02fb61fbb574dcc6b9e98c37b72341d3463f5b4c5ac",
+    "hktex/data/vertex_colours.py": "888308156f7ad2a5f6717eb70c16bc4aa873495f0b68dd73405e8ec38f377ac9",
+    "hktex/density_controllers/__init__.py": "16a16037598c31490e8bf6098ebdc2ca8bfa62a85550ed92ec1c64d9255f5cfe",
+    "hktex/density_controllers/base.py": "40261a1a1136f6af74569967812eb2e1658fab004bfeb1dc247393122237154d",
+    "hktex/density_controllers/error_densification.py": "dde95c2e8a67424a49b9f5f2b4a98eccdce92892c823e054bf33753e9236063c",
+    "hktex/density_controllers/importance_pruning.py": "dce603d58de17efddaddc6b12a80be2a17ac2e4cfc7c8b21df4d22a572becbb9",
+    "hktex/density_controllers/utils.py": "5249ce3438447584b50a60352d120fcedee7feacb387fc61be9205874a8f0d41",
+    "hktex/knn_heat/__init__.py": "5276fbb391f51e14e7d909f779bfdcee497ed955ab4a65b5975801ff9adeb075",
+    "hktex/knn_heat/knn_heat/__init__.py": "56af31d0b502bcc5ac5e6faa7297d523be13b1bcbea8225b264544dd81c6fa57",
+    "hktex/knn_heat/knn_heat/_ops/__init__.py": "b7978d1d80de8bb3a11fe3f27dc6b96164083c3b4cf4404caf1f7cc7a44e7e46",
+    "hktex/knn_heat/knn_heat/_ops/distance.py": "38c85b527111935fe57db8c83db66bbab5b6744c82cc237a19360afd7fde67bb",
+    "hktex/knn_heat/knn_heat/_ops/gather.py": "d2608096ee6830a0b7c551804f6cd9c56dc542224e4257a5037632cd2d65a786",
+    "hktex/knn_heat/knn_heat/_ops/grid_select.py": "a082a57b9f38005b453599cac7904d165beb07b4a15b77b9c9ca6da594c39419",
+    "hktex/knn_heat/knn_heat/_ops/heat.py": "38a8d420491e5666de76146f818db859222d7a2f6bba61aa5285b2010109d196",
+    "hktex/knn_heat/knn_heat/_ops/weights.py": "37d8a1773d2a04731e68a4b161b812ef95721a738154be3e8a924c55769b199b",
+    "hktex/knn_heat/knn_heat/config.py": "e6695c5a18bac096e40996fdbd909866b78999a52d9b946a2ebea35eb31cc128",
+    "hktex/knn_heat/knn_heat/faiss_knn.py": "34189b641effa18ae8548ded15a0b274c10102d8fda4cfbb32e72ded963b2070",
+    "hktex/knn_heat/knn_heat/knn_gather.py": "4ed0211408f6480a211c4846ce742ddcd0615e77b7a3d2ac45d28d2f920245b7",
+    "hktex/knn_heat/knn_heat/knn_heat.py": "260ede151ef387ab8a891f68a7de17994265ba841581c880ad8e6bb7eb0eb430",
+    "hktex/knn_heat/knn_heat/post_weights.py": "9f256f63a42cff69e3fe45531a5695b8d37e9a0ad999c5c47730a85f9e153f3b",
+    "hktex/modules/__init__.py": "82b7e523ed7ead1153726488126275186923482a1f06ad36fe249db3ba2a229b",
+    "hktex/modules/base.py": "8b47c85b7e82be4d9c1fef2716569997f066747de38dd2b3a37588e8cadf6970",
+    "hktex/modules/eigen_albo.py": "2a55b4d6d18c6d4b740f081e8f29c0e20c6242755158e54ef62a76c1e3a6493d",
+    "hktex/modules/eigen_albo_knn.py": "7ef44c2b01ffee7c30f22dfeb1bd114071235ca36849c9cf36fad223e47058a5",
+    "hktex/modules/geodesic_opt.py": "3343b3488238756ad1e087950ff3531fd9f5bf03371f9821269a5430348a7f30",
+    "hktex/modules/heat_kernel_density_knn.py": "ca20e321618c32c3e36183114f200acd803afd775900e08f6fbf2771f21ccd1c",
+    "hktex/modules/heat_kernel_model.py": "403ee784fd5caa52c99b2439faa2f6f9573c56365cc2f42a293758494f900c4f",
+    "hktex/modules/heat_kernel_model_knn.py": "04d998f0662fc23d6adecd7dafe984a46682f8dce34fbf0de953dba9628087a5",
+    "hktex/modules/heat_kernel_texture.py": "df509d6a31bdfcb73554c5bd7cb9a782ae0042bb953fc30b2ac2a603b6351366",
+    "hktex/modules/heat_kernel_texture_knn.py": "209e9ca95547622f33ef527a302eea85c8aa512645e86c164b8bcf04e7b34783",
+    "hktex/modules/mesh.py": "8b285c59342b71a816e802a5a389902a5aa80dbb6ffd9134ae86a49193af0145",
+    "hktex/modules/mlp_net.py": "c5d9d7b408016a9d1b371658f833a36df1da428ef39b2733813abe6322a5a870",
+    "hktex/modules/pcl_model.py": "e56a62d6202fd994ada151187b6a7b0ff9bced970a833fc8fc83cb8fe7f9c068",
+    "hktex/modules/pcl_texture.py": "7c0fd89e31427d72452b12abb0cd40ee3657d7745a9f879f5e716940ab46b27c",
+    "hktex/modules/tracer.py": "908f578be5fbbc79dd3e0d0671d6dfb9f6e6a8806e2f3d2ff26c63e1de42497f",
+    "hktex/modules/utils.py": "15b1e668da9bb97f9346790e72dee9ad2ebdff4df59bd17bebd50720da6e0ea4",
+    "hktex/rendering/__init__.py": "dae19e5cac79970d8fa8a7e0cd335b54c6cc4756d2aa35945edaf4ee5a9d1c99",
+    "hktex/rendering/base.py": "a4b400a5e5f2f36e58a80123cac2b2ad7926799b628318d43e989440ff417638",
+    "hktex/rendering/diffhk_renderer.py": "0ee0442ead6199857cbe76889a9e6d90d059cbed14cd3df5e2c98bc1b00fc0f9",
+    "hktex/rendering/heat_kernels_density_renderer_knn.py": "afc831c0e04c08f6bfe17399e267b09ed7d2f9cc632660b4ec9a4cacb8883108",
+    "hktex/rendering/heat_kernels_renderer.py": "40f2f8da188c9c8e7f6c8331560cb6e4241302195bbda7c6aa35cf83d6e818d0",
+    "hktex/rendering/heat_kernels_renderer_knn.py": "fb3313a61b260cdbe862985b97afd2e263a87b1c443daf4e7133cfb66c4a03ec",
+    "hktex/rendering/ray_integrator.py": "d374466a71748b119330163462ec9910977601ddeee90c43057ce1779f420ec9",
+    "hktex/rendering/ray_renderer.py": "87523cdce74fefeb5652fabc31a6a47f99bdfe2ac3cd332979f1374dbbddef32",
+    "hktex/rendering/torch_envmap.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "hktex/rendering/torch_texture_renderer.py": "04f5f99e5943c6526024debb44e24e195bb52b96273f4a7e8b38ad963006b364",
+    "hktex/rendering/util.py": "8bd43768ee3fa1525c1fa2f914edc3eed3d3fe86471bc4b01e8863cb0f308492",
+    "hktex/rendering/uv_texture_renderer.py": "6df9a51dd39495abb5bf5a95aade6db0d4a83836cc82977d27650b96806bd6bc",
+    "hktex/rendering/vertex_colours_renderer.py": "e65273bca9417fb888fc452e57fce736cead4f09212554f5b367126abae5f37c",
+    "hktex/trainers/__init__.py": "2a1bb3be3bf0101b0705b15c1107f8cf9b7369c5cc3e61cfe4f3fab7425cba9b",
+    "hktex/trainers/base.py": "56e1bcd2d73d2c0632e6d229f055edd483a6c566a05d3c24e808dcc8ceb85fcc",
+    "hktex/trainers/mitsuba_ray_trainer.py": "dc57717e1382bc107af9968a0c5b0ee7d9cd65caa244b0efb26a8a23b1e664c7",
+    "hktex/trainers/mitsuba_trainer.py": "b16eeb4e5e7da3e240e8cf7c1441d55c91c2b26eb3839862c6529bc295e550ad",
+    "hktex/trainers/stat_heat_kernels.py": "71f8759f7abd3343c6d6ef2fd3cfd33a4f5a33c91603b9fb237f01d4ae90b021",
+    "hktex/trainers/utils.py": "892ba45e7a430f47ce95f7a2f6dd5e48bd56452ad19247a9bf9af61ac8d6f4a6",
+    "hktex/trainers/uv_texture.py": "88824b17e6a79396dd604d50283a4e143e9dc15241b2ae5af1de7d1dcf2f0199",
+    "hktex/trainers/uv_texture_pcl.py": "3e9456525b8bf66a8520c9b06c72fce6ff3a19a428b5c83b5f914badd36cce6a",
+    "hktex/trainers/vertex_colours.py": "33e0ae2aac485ebd1f9b8280844ab1e9b65be595ae26f62054e5e5ef55ca9f79",
+    "hktex/trainers/vertex_ray_trainer.py": "53af21fc962429457274be74fee89cfbf13f2f2df4e596d6eb8afb43d71f3ed5",
+    "hktex/triton/__init__.py": "15efccacf9051b19985120030bf86e51be2b8976cf9b79f9164320ca72c74e14",
+    "hktex/triton/distances.py": "07c8a6f1de5b2a05fbf63eff0209d722d6c60c24026d11b34c32e203ff0dd996",
+    "hktex/utils/__init__.py": "2c11bf452231769ca3a2074698e2ac5c2d39833ad2f2c5cd259dde0654bb3d88",
+    "hktex/utils/base.py": "6f91723a844ec4643ca31aefa2569022c2510bca866f36a99dc18ef50ec6dd7f",
+    "hktex/utils/callback.py": "da500e2e7aeeee76c93c1a434697ec02c9fe834d50d6090b40f4876349dffac4",
+    "hktex/utils/cart_bary.py": "2e300454c4b880e046928f2ba69710e7e35424c2881e1eb3f5c04b303dc8b69b",
+    "hktex/utils/color.py": "538a86f0d3e075fe21aaba2acc1e965b7bcdfa0fff4a31507a02dd8ea6b0c767",
+    "hktex/utils/config.py": "940aa02c19c4741c9fa36c691d164a9fe1d99742e9ce544d1070b0f26828d6d1",
+    "hktex/utils/diffusion.py": "cb015f464ebcf63286973c5af1406787c133d6183c1922259e20ab8d81db298c",
+    "hktex/utils/distances.py": "97f025eda045db3b08d7328cf5e2b3a090358336c759f1b4f0752f5ada3079a2",
+    "hktex/utils/geodesics.py": "ff655cba8ee64e219de300d4f691ba8881a2fe1a3b36ebec26af79a95438d5a9",
+    "hktex/utils/image.py": "760cd77f8e5d0eb958cb2aff671dcb191a38375a10930ebad00e9337cc28d7c3",
+    "hktex/utils/lbo.py": "f93df1a42a324e47f33b2bf67e4251401ce642c5b859101436dc47316eb0d6bb",
+    "hktex/utils/local_reference_frames.py": "00c62202373b227a557138bd3de9a82aba8484975ba6884c49249f2839397ed1",
+    "hktex/utils/mesh.py": "d70489a6b8ba647df723cfbca9ba7fe7ab7b28cc8b932633ff8d2c369c49ca59",
+    "hktex/utils/metrics.py": "016c0e4e9bc9de67a5d4f925e947f1d146adf8775fbb0a2721c2c38504efa919",
+    "hktex/utils/misc.py": "71a6a00aac83a89d97df61aba180afb6490be33a1acbd890c77665f4b18c1218",
+    "hktex/utils/mitsuba.py": "5263cd6063f3dd863510211fbf3e5e94e3cbe2813a4ccf65ed53aa41a6dab4b0",
+    "hktex/utils/pcl_losses.py": "b15dee1a1cb2f892732cc814189f2449d544ba9e512ea288483996e1a30bee33",
+    "hktex/utils/repr_patches.py": "70f9e21f2fce17a62ae6f84bc1c9c2d31995ea0b4a71dbc8ed799e53bce310c7",
+    "hktex/utils/sampling.py": "e1858198860495bc3f6adbac4afe46cf361a561e8593d600f23fa05f98cf763c",
+    "hktex/utils/typing.py": "3fa4b9db140907632caf34ccec889a5c31da55e46f1a8b423cdf654570fd317c",
+    "hktex/utils/video.py": "ff885057c29c6b35723c574936525a2f511116849829661d15ad3ab6389908b3",
+    "hktex_splatting/__init__.py": "921ed8ea20f36f63c936b5962dd2a08678679799d4cd8957b919391fe002e2b1",
+    "hktex_splatting/__main__.py": "55860b63afbba1564b977a5bf58d8fb275f654862ecbee40f68ded0401e59f73",
+    "hktex_splatting/cli.py": "218a24f4762051b0fd983c70cc1880bdc871fab1b9d7ced1e41430ca722ac992",
+    "hktex_splatting/knn_heat/__init__.py": "b26540dac07ac21ba45f234846c073570bb419812a7b036b584d2f761d1f36f8",
+    "hktex_splatting/knn_heat/packed_support.py": "9b8cd375758cc00e567c3c53dd5b5decb2ea20b2fa38c5b3b43972e998ac1f58",
+    "hktex_splatting/knn_heat/triangle_kernel_support.py": "d9d1984ca3721ea9f4a52bc4fcbd9ce3fa756c785cf804d8237b9981de0631e0",
+    "hktex_splatting/modules/__init__.py": "149ad336310f79d77ee5467f6b78a8421348a81015ea4026540df63780e90da9",
+    "hktex_splatting/modules/spectral_heat_coefficients.py": "e2ad93a2631d0cc99b244f6d2c7d95eb9f62d188e37ffe4fcc52d1d6dee0a534",
+    "hktex_splatting/modules/spectral_heat_field.py": "debbff7ea3dabc1b2353f421f8bb4fcf5bfeb506f032b0779e7fb4f5799391ce",
+    "hktex_splatting/prepare_assets.py": "38ce4c2b525c4386bc3554f27b7a6df392d7c2429066954b738a78620a265be8",
+    "hktex_splatting/rendering/__init__.py": "1535e0c29cc5a46a48423c875f604bb43c0ea006aa1e5be3d93f59ba270ab8e1",
+    "hktex_splatting/rendering/camera_raster.py": "034c335252a4ed42f7e4e4d9996cd5bff3d35cbcde6f805e1e19f640c6fa0c54",
+    "hktex_splatting/rendering/cameras.py": "794792990f2f6b12f52b698bdccd2d6dc2bc6f6030f8b8ca87ed12950cd5f176",
+    "hktex_splatting/rendering/cuda_mesh_raster.py": "64558a7df4d18d8daee29c18b6a31eb58be5494c655275a934576764a18bf4f4",
+    "hktex_splatting/rendering/device_camera.py": "a6baa7955aa984f7447495dc6f2546b04fc3d80d38d0acdf6668b6651edf3252",
+    "hktex_splatting/rendering/fast_raster.py": "979ead9eee3e565dd4dde52a7440b977668383bd777cb8922642417dd95d560e",
+    "hktex_splatting/rendering/gpu_dispatch.py": "fea888f44e8629f7d8be36ed58a11d552c91874b3dc87502d95b72f9778edd34",
+    "hktex_splatting/rendering/heat_kernel_splatting.py": "cda6f81646bf0592dc4e6ecf791814f687c900e09bf5d3f87d6d137b80a8aa0c",
+    "hktex_splatting/rendering/mesh_visibility_raster.py": "64cc5cca007220e7d1b50a2b5dda389c94526313c39957a386382aa761451abe",
+    "hktex_splatting/rendering/native_reference.py": "efdd13669301e21656e2fcdc3a4a0d9c947c5e5705d77d9dfcd56eb509134495",
+    "hktex_splatting/rendering/prepared_geometry.py": "0f5873fd85659bcb99065d0f5c05903ca4457b35a37050528b6a14cd017d560f",
+    "hktex_splatting/rendering/reference_mesh.py": "964a3b92668e311e8c813dd791d7e3e8d9e74a95d4a43977dd357a75f3b858e6",
+    "hktex_splatting/rendering/resident.py": "1b059601d869d2ef443ada21e648afab3bab5006a5d6ac9304dc5082abb48d2e",
+    "hktex_splatting/rendering/splat_autograd.py": "7d8576de185000e56081bebbda1273d5057e249732e3682d235894818df591ad",
+    "hktex_splatting/rendering/triangle_tile_layout.py": "c68b695eeeb936004e2291c6348a4e7475b54ccc076b4a558ecd0a12eca109ea",
+    "hktex_splatting/training/__init__.py": "1af227663fef58290b587e4bba0808680c880043a9cdfcd06ca9c3d6537b07ed",
+    "hktex_splatting/training/adaptive_density.py": "e938e411d39c7edc17b4d625552aadbcbdb8f7aa540b823a7b023e467618aeea",
+    "hktex_splatting/training/camera_supervision.py": "306749c4ad67978bd767243c3b899a6fedb2d92952871ba82e993edc4c6b7304",
+    "hktex_splatting/training/custom_training.py": "47314e6e909d310cd682355752de0143761de0ba838448b4d463652f121302cd",
+    "hktex_splatting/training/kernel_optimizer.py": "8a9f1edf22cd4d86770bffa6e4fb024c35a5b340b517bd0d541df38418438537",
+    "hktex_splatting/training/sample_tile_geometry.py": "e9705830033c0be1669893cae29d4c4529c1682d9d79a9b0532abb6c6e250b7a",
+    "hktex_splatting/training/surface_adapter.py": "b51dda3a9581ab0aa3cfe13d79119875474b5d80b46cb75f7ecc9182983b9872",
+    "hktex_splatting/training/surface_profile.py": "acc43a3efb7e53819f0cc4fa556c05f99289239ad41e5f13179f360cfd582ec2",
+    "hktex_splatting/training/target_texture.py": "59fabdf4f7b698ee68f96b0ec272fe3f8171f694d2f853d69ca77140212c8526",
+    "hktex_splatting/training/training_checks.py": "9818197ce29ed43d91e7dcf5ab635a6655341acd35ff99f93f49b1c30fe8188d",
+    "hktex_splatting/training/uv_training.py": "f055a0df667bd58a27cbc82b2b0b5c71473a6bb1616987f489e85977ffcff77e",
+    "hktex_splatting/triton/__init__.py": "e933d464d2b9668bedd91cea36c866455f1a4c3c3d0af18901e11fc46ce189a4",
+    "hktex_splatting/triton/heat_kernel_backward.py": "34d4c8d5439d9b286c7c3aee8968d7434ae6858b27d1c442d392f94cdba5ca09",
+    "hktex_splatting/triton/heat_kernel_splatting.py": "e527414d5ec3a454503b346e86416d45b4b41121607caf748478a06fc3b24696",
+    "hktex_splatting/triton/resident_gpu.py": "3c6988cfe9eeb1723fd45f8d75d3acb33430643d79b0b9b7e8823a4922230996",
+    "hktex_splatting/triton/spectral_heat_coefficients.py": "7717ede80674daf79eaee0a9fd30e8744a9f3747636b44ba58a5f5ab3e857d5e",
+    "hktex_splatting/triton/spectral_support_distances.py": "589ec35064faa00cdc9abf57e061744314341fe4fda793a1e84bfdc9193a987b",
+    "hktex_splatting/triton/splat_contributions.py": "6ee1f1dd4099183761e7d53b866090bd98bd20ab2928f9db560df1356e355ec3",
+    "hktex_splatting/triton/splat_reconstruction.py": "ab827734bb1529a2e74e6162fa7c19d717d285290f4771c7fd0430cce897d5dc",
+    "hktex_splatting/utils/__init__.py": "b56e840a046a7411b9bd1102a0cbebc7896ab5936775141e978d6c4008d16f6a",
+    "hktex_splatting/utils/compiler_runtime.py": "034f97cfc26a646b6f7627faa07e3600589fa9308ecb2aa187a2ddf20504eef4",
+    "hktex_splatting/utils/experiment_io.py": "190b135c02296a9b983de8b3c00d5c915d048e07a9ccfed8f01323a1d0f62e8c",
+    "hktex_splatting/utils/metrics.py": "f3008399ea4af6cfcb4729435ccc4caaa4bc2d688d2468a7d51931689753c4d0",
+    "hktex_splatting/utils/reference_assets.py": "291731ccfd0c9ceff34d4ba86801c48df124ca6ddd4176ab7d86fb180c3463ae",
+    "hktex_splatting/utils/support_debug.py": "5b44b1b464e082b37d6f32c4c5244145820a242e70f4a67c68bbfb48451ebab2",
+    "hktex_splatting/utils/training_profile.py": "bc23205e5e4f844c263244e08e7878898f4cc61a72b3f01981a8baf73625ff0a",
+    "interactive_density_knn.py": "5590aead76ba87a2a3f4a49a419212264c37b42e3488df406bbf68567e454804",
+    "optimisation.py": "143d62e46b45159e197c28aef7038e3502c18f6eb60c300ec6d20135c31dd405",
+    "pyproject.toml": "c5679584c5114070b4a4d14af4c0c870c63b4bdc66739b716378366d5a0c08ca",
+    "splatting_script/__init__.py": "3d16b142c7f60bce10c98c64663d3b2d466b551de4982895f5f014baa4b1ae02",
+    "splatting_script/benchmarks/__init__.py": "1d762db7bf916702a3cdd15044d612e00a2ba03e200fa9a3a6f3a6b529b7ae6d",
+    "splatting_script/benchmarks/camera_scaling.py": "8a38b162acbcd86e29ebde4af66e2c3706cd676f3433fa307c668ff0840ef3c5",
+    "splatting_script/benchmarks/compare_rendering.py": "0b5c9d2a96ec22722a25055b2ace8687f3e6434b32e442d796a5a4d72aab4448",
+    "splatting_script/benchmarks/compare_training.py": "fefd62e58f62e05960eb55bc992c8c17a7c99eb62df94328db087d62862061d7",
+    "splatting_script/benchmarks/legacy/__init__.py": "c3a78276129fb64deaecfa3854ea2aa758e9c90c8ab6399687bd080df17541ac",
+    "splatting_script/benchmarks/legacy/geodesic_capture.py": "18c91a0cb8823261d27b774512979bd735d2dab23157760b1578f683df597a93",
+    "splatting_script/benchmarks/pipeline_profile.py": "7d9a9abca1af36af1e6b26320d75da888f3e5de8913b6a32db8989a58a6e3ae3",
+    "splatting_script/benchmarks/pipeline_report.py": "8111e4e7e3158e09663169402f57157343438400298c8a9d60b8c6c84333fcf0",
+    "splatting_script/benchmarks/pipeline_trace.py": "e4d54709ab0eb892a056111c2684630db20f9d9711a139bebcbdd48c049401e1",
+    "splatting_script/benchmarks/pipeline_workflow.py": "fac1bbb1df74a81c197de0133e82035c6320e98c58ee808d87be98494c00bc0b",
+    "splatting_script/benchmarks/profile_training_report.py": "70a158b9cd9b8210943de9f512f350909dd4b35b83456069c55d4cf7b3da13a6",
+    "splatting_script/benchmarks/renderer_comparison.py": "f649ec26c7512f75e3dcc737ffbb8645e6479a2124217746c569ce34058a3ba6",
+    "splatting_script/benchmarks/spectral_distances.py": "ab597d43e9ea4318dbfc07a590d6628b029f2c76f6855b7376c527bf4332d9fe",
+    "splatting_script/benchmarks/training_research.py": "3e7e53f838979d76edcce262b65de6df402506cb87f6115196b2ac71f039114a",
+    "splatting_script/configs/__init__.py": "a85fd3f50cdb90c2d6b8415a462d3e275bf83d8ab678ba2f20f29f1c5e10d1aa",
+    "splatting_script/experiments/__init__.py": "8b346b218a50ce05e30bc25e0fd4c5c7285640928f4aed8f4e5db3c6f0cf61a2",
+    "splatting_script/experiments/compare_backends.py": "b9e989cbc26eca9c2960fc86f1e2d49bcec5ff94cc9a6316d817d0672f09e486",
+    "splatting_script/experiments/train_surface.py": "f90f5f0a773f0d5055081594801cdc73b8f55ee9b166b9d64418efeea996ea27",
+    "splatting_script/maintenance/__init__.py": "78c437ca0a85831d7f7098a5344721c1c2f08cf3a0cdb47d1b51f6138ef06d4d",
+    "splatting_script/maintenance/recovery.py": "db9219c333a66d10da7885ffbb6260a9eb78ee98eca8303e51104143c8c69981"
+  },
+  "checkpoint_training_controls": {
+    "raster_backend": "nvdiffrast",
+    "raster_near": 0.01,
+    "support_pruning": "prefix",
+    "visibility": "fresh",
+    "visibility_cache_mib": 64,
+    "target_sampling": "gpu",
+    "max_target_texture_mib": 512,
+    "allow_render_variation": false,
+    "supervision": "camera",
+    "resolution": 64,
+    "camera_definitions": {
+      "top": {
+        "position": [
+          0,
+          3,
+          0
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "fov_y_degrees": 45,
+        "purpose": "Reproduce successful existing top-view camera",
+        "width": 64,
+        "height": 64,
+        "view": "top",
+        "projection": "perspective",
+        "pixel_sampling": "center",
+        "background": "black",
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "side": {
+        "position": [
+          0,
+          0.3,
+          3
+        ],
+        "target": [
+          -0.12,
+          0.12,
+          0
+        ],
+        "fov_y_degrees": 45,
+        "purpose": "Logo-bearing side, full silhouette",
+        "width": 64,
+        "height": 64,
+        "view": "side",
+        "projection": "perspective",
+        "pixel_sampling": "center",
+        "background": "black",
+        "up": [
+          -0.0023918714986098737,
+          0.9982077054198543,
+          -0.05979678746524685
+        ]
+      },
+      "three_quarter": {
+        "position": [
+          -2,
+          1.6,
+          2.8
+        ],
+        "target": [
+          -0.12,
+          0.12,
+          0
+        ],
+        "fov_y_degrees": 45,
+        "purpose": "Toe, laces, fabric, stitching and logo-bearing side",
+        "width": 64,
+        "height": 64,
+        "view": "three_quarter",
+        "projection": "perspective",
+        "pixel_sampling": "center",
+        "background": "black",
+        "up": [
+          0.2240003096937319,
+          0.9157091441131342,
+          -0.33361748252257944
+        ]
+      },
+      "logo_closeup": {
+        "position": [
+          0.43,
+          0.28,
+          1.5
+        ],
+        "target": [
+          0.43,
+          0.28,
+          0.338638
+        ],
+        "fov_y_degrees": 30,
+        "purpose": "Circular Converse patch, lettering and surrounding fabric/stitching; intentionally cropped silhouette",
+        "width": 64,
+        "height": 64,
+        "view": "logo_closeup",
+        "projection": "perspective",
+        "pixel_sampling": "center",
+        "background": "black",
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "heldout_left": {
+        "position": [
+          1.3488922821212443,
+          0.3,
+          2.6185407125963582
+        ],
+        "target": [
+          -0.12,
+          0.12,
+          0
+        ],
+        "fov_y_degrees": 45,
+        "purpose": "Logo-bearing side, full silhouette",
+        "width": 64,
+        "height": 64,
+        "view": "side",
+        "projection": "perspective",
+        "pixel_sampling": "center",
+        "background": "black",
+        "up": [
+          -0.0023918714986098737,
+          0.9982077054198543,
+          -0.05979678746524685
+        ]
+      },
+      "heldout_right": {
+        "position": [
+          -3.173581135068123,
+          1.6,
+          1.4317968611350125
+        ],
+        "target": [
+          -0.12,
+          0.12,
+          0
+        ],
+        "fov_y_degrees": 45,
+        "purpose": "Toe, laces, fabric, stitching and logo-bearing side",
+        "width": 64,
+        "height": 64,
+        "view": "three_quarter",
+        "projection": "perspective",
+        "pixel_sampling": "center",
+        "background": "black",
+        "up": [
+          0.2240003096937319,
+          0.9157091441131342,
+          -0.33361748252257944
+        ]
+      }
+    },
+    "training_views": [
+      "top",
+      "side",
+      "three_quarter",
+      "logo_closeup"
+    ],
+    "evaluation_view": "heldout_left",
+    "seed": 0,
+    "requested_updates": 5000,
+    "data": {
+      "mesh_path": "data/converse/prepared/converse__free.glb",
+      "bake_vert_colours_if_textured": false,
+      "merge_tex": true,
+      "batch_size": 4096,
+      "num_workers": 0,
+      "sampling_method": "uniform",
+      "use_importance_sampling": false,
+      "importance_sampling_pool_size": 1000000,
+      "importance_sampling_warmup_steps": 250,
+      "importance_sampling_ema_beta": 0.99
+    },
+    "config_sha256": "20556495bbdb5f9fe70f60780e6111dadeb67bc85c5e1d826f873605bd9c4532",
+    "trainer": {
+      "use_knn_implementation": true,
+      "tracer_type": "modules.gpu-geodesic-tracer",
+      "tracer": {
+        "n_debug_traces": 10,
+        "debug": false,
+        "avoid_holes": false
+      },
+      "eigen_albo_type": "modules.eigen-albo-interpolation-knn",
+      "eigen_albo": {
+        "k_eig": 256,
+        "mesh_path": "data/converse/prepared/converse__free.glb",
+        "distance_weighting": "gaussian_0.05",
+        "mass_type": "one",
+        "local_frames": "principal_curvatures",
+        "precompute_anisotropies": [
+          1,
+          5,
+          15,
+          30,
+          60,
+          100,
+          200
+        ],
+        "precompute_angles_every_deg": 30,
+        "knn_embedding_dim": 64,
+        "faiss": {
+          "use_float16": false,
+          "distance_impl": "bmm",
+          "build_db_norm": true,
+          "compile_distances": true
+        },
+        "gather": {
+          "select_impl": "bilinear4",
+          "compile_select": true,
+          "gather_impl": "stream_vertices",
+          "compile_gather": true
+        },
+        "weighting": {
+          "kernel": "gaussian",
+          "gaussian_std": 0.05,
+          "normalize": false,
+          "compile_kernel": true
+        },
+        "heat": {
+          "compile_heat": true
+        },
+        "parse_weighting_from_str": true,
+        "use_precomputed": true,
+        "error_if_not_precomputed": true
+      },
+      "model": {
+        "n_sources": 5000,
+        "kernel_dim": 32,
+        "diff_time": 0.06245046192097831,
+        "mass_type": "one",
+        "init_min_threshold": 0.3,
+        "range_enforcement_type": "pgd",
+        "init_kernel_edge_type": "high_skewed",
+        "out_net": false,
+        "normalize_colours": false,
+        "allow_negative_colours": true,
+        "knn_outer_k": 50,
+        "knn_inner_k": 30
+      },
+      "loss_type": "mse_loss",
+      "data_initialisation_random_ratio": 0.5,
+      "optimizers": [
+        {
+          "name": "Adam",
+          "args": {},
+          "params": {
+            "model._mean_colour": {
+              "lr": 0.0009605697909535365
+            },
+            "model._kernel_colours": {
+              "lr": 0.006154297191437912
+            },
+            "model._angles": {
+              "lr": 0.09925815390934509
+            },
+            "model._anisotropies": {
+              "lr": 0.0046734947696952505
+            },
+            "model._thresholds": {
+              "lr": 0.0010937350855722754
+            },
+            "model._sharpnesses": {
+              "lr": 0.001288570245082531
+            }
+          },
+          "scheduler": {
+            "name": "StepLR",
+            "args": {
+              "gamma": 0.5,
+              "step_size": 1000
+            }
+          }
+        },
+        {
+          "name": "GeodesicOpt",
+          "args": {
+            "lr": 0.09914527998776132,
+            "momentum": 0.9
+          },
+          "scheduler": {
+            "name": "StepLR",
+            "args": {
+              "gamma": 0.5,
+              "step_size": 1000
+            }
+          },
+          "tracer": "tracer",
+          "params": {
+            "model._kernel_locations": {
+              "face_ids": "model._kernel_face_ids"
+            }
+          }
+        }
+      ],
+      "density_controllers": [
+        {
+          "density_controller_type": "density_controllers.importance_pruning",
+          "args": {
+            "start_iter": 500,
+            "prune_interval": 1000,
+            "accumulation_interval": 250,
+            "selection_threshold": 0.0016874044638848424,
+            "contrib_threshold": 0.034241733313642164,
+            "stop_iter": 2500
+          }
+        },
+        {
+          "density_controller_type": "density_controllers.error_based_densification",
+          "args": {
+            "start_iter": 400,
+            "densify_interval": 100,
+            "error_accumulation_interval": 75,
+            "error_threshold": 0.02372325867109463,
+            "size_threshold": 0.17391363035121932,
+            "split_radius": 0.15,
+            "max_densify_ratio": 0.4,
+            "max_kernels": 5000,
+            "stop_iter": 3500
+          }
+        }
+      ]
+    },
+    "renderer": {
+      "n_rotating_frames": 5,
+      "point_batching": 512,
+      "camera_config": {
+        "camera_distance": 3.7,
+        "azimuth_deg": 180.0,
+        "elevation_deg": 0.0,
+        "camera_type": "perspective",
+        "img_width": 256,
+        "img_height": 256,
+        "sampler_type": "multijitter",
+        "sample_count": 4,
+        "fov": 40.0,
+        "aperture_radius": null,
+        "focus_distance": null,
+        "near_clip": 0.01,
+        "far_clip": 1000.0,
+        "tile_size": null,
+        "tile_size_heatkernels": null
+      },
+      "emitter_config": {
+        "envmap_path": null,
+        "envmap_scale": 1.0,
+        "radiance": 1.0
+      },
+      "integrator_config": {
+        "type": "path",
+        "hide_emitters": false
+      },
+      "ground_plane_config": {
+        "activated": true,
+        "rotation_axis": [
+          1,
+          0,
+          0
+        ],
+        "rotation_angle": -90,
+        "scale": 10,
+        "translation": [
+          0,
+          0,
+          -0.1
+        ],
+        "checkerboard": false,
+        "plane_colour": [
+          0.3,
+          0.3,
+          0.3
+        ]
+      },
+      "mitsuba_mesh_config": {
+        "twosided": false
+      }
+    },
+    "evaluation_seed": 1729,
+    "mesh_sha256": "bbbd2d5a292f49c98aafa227196f7abec42349bfdf47755b39865cfb50d845cd",
+    "spectral_sha256": "639594414d1cb03b9fdbe0eebf7e7e55b8256fcb170405f69a118f5a22726fc5",
+    "sources": {
+      "hktex/__init__.py": "2a368e6851c011c8a19914c806f93a72cb9861b02341370853428adaa69ed1d2",
+      "hktex/data/__init__.py": "3688641c091e7437d36ef2e10cd3c5d94c2dadbcb7cc025e4767b16a4689b436",
+      "hktex/data/base.py": "0f54cc8775933edce9ce47ae9dfceab8ca4a2ce8caa51d527f2438e9615b9293",
+      "hktex/data/camera_sampler.py": "71730066432249bbb01008626239e9c28f6e6d873ca3d2cf09a3d349d9a6a766",
+      "hktex/data/importance_sampling_strategy.py": "62890132231b3124f09c3d97376145417773725a0e79fa53ac01d111ad0f0bf9",
+      "hktex/data/known_heat_vertex_colours.py": "cc1e30a865e1005a3d0b7cce717584360a42373aa6516030ba57eec8a90c9523",
+      "hktex/data/objaverse_downloader.py": "d85f1b0cec01b7fe56aeb378e541fd34a610bf063dbd309b5506b27081f892c4",
+      "hktex/data/uv_texture_sampler.py": "7011ed9725835f5b274ec02fb61fbb574dcc6b9e98c37b72341d3463f5b4c5ac",
+      "hktex/data/vertex_colours.py": "888308156f7ad2a5f6717eb70c16bc4aa873495f0b68dd73405e8ec38f377ac9",
+      "hktex/density_controllers/__init__.py": "16a16037598c31490e8bf6098ebdc2ca8bfa62a85550ed92ec1c64d9255f5cfe",
+      "hktex/density_controllers/base.py": "40261a1a1136f6af74569967812eb2e1658fab004bfeb1dc247393122237154d",
+      "hktex/density_controllers/error_densification.py": "dde95c2e8a67424a49b9f5f2b4a98eccdce92892c823e054bf33753e9236063c",
+      "hktex/density_controllers/importance_pruning.py": "dce603d58de17efddaddc6b12a80be2a17ac2e4cfc7c8b21df4d22a572becbb9",
+      "hktex/density_controllers/utils.py": "5249ce3438447584b50a60352d120fcedee7feacb387fc61be9205874a8f0d41",
+      "hktex/knn_heat/__init__.py": "5276fbb391f51e14e7d909f779bfdcee497ed955ab4a65b5975801ff9adeb075",
+      "hktex/knn_heat/knn_heat/__init__.py": "56af31d0b502bcc5ac5e6faa7297d523be13b1bcbea8225b264544dd81c6fa57",
+      "hktex/knn_heat/knn_heat/_ops/__init__.py": "b7978d1d80de8bb3a11fe3f27dc6b96164083c3b4cf4404caf1f7cc7a44e7e46",
+      "hktex/knn_heat/knn_heat/_ops/distance.py": "38c85b527111935fe57db8c83db66bbab5b6744c82cc237a19360afd7fde67bb",
+      "hktex/knn_heat/knn_heat/_ops/gather.py": "d2608096ee6830a0b7c551804f6cd9c56dc542224e4257a5037632cd2d65a786",
+      "hktex/knn_heat/knn_heat/_ops/grid_select.py": "a082a57b9f38005b453599cac7904d165beb07b4a15b77b9c9ca6da594c39419",
+      "hktex/knn_heat/knn_heat/_ops/heat.py": "38a8d420491e5666de76146f818db859222d7a2f6bba61aa5285b2010109d196",
+      "hktex/knn_heat/knn_heat/_ops/weights.py": "37d8a1773d2a04731e68a4b161b812ef95721a738154be3e8a924c55769b199b",
+      "hktex/knn_heat/knn_heat/config.py": "e6695c5a18bac096e40996fdbd909866b78999a52d9b946a2ebea35eb31cc128",
+      "hktex/knn_heat/knn_heat/faiss_knn.py": "34189b641effa18ae8548ded15a0b274c10102d8fda4cfbb32e72ded963b2070",
+      "hktex/knn_heat/knn_heat/knn_gather.py": "4ed0211408f6480a211c4846ce742ddcd0615e77b7a3d2ac45d28d2f920245b7",
+      "hktex/knn_heat/knn_heat/knn_heat.py": "260ede151ef387ab8a891f68a7de17994265ba841581c880ad8e6bb7eb0eb430",
+      "hktex/knn_heat/knn_heat/post_weights.py": "9f256f63a42cff69e3fe45531a5695b8d37e9a0ad999c5c47730a85f9e153f3b",
+      "hktex/modules/__init__.py": "82b7e523ed7ead1153726488126275186923482a1f06ad36fe249db3ba2a229b",
+      "hktex/modules/base.py": "8b47c85b7e82be4d9c1fef2716569997f066747de38dd2b3a37588e8cadf6970",
+      "hktex/modules/eigen_albo.py": "2a55b4d6d18c6d4b740f081e8f29c0e20c6242755158e54ef62a76c1e3a6493d",
+      "hktex/modules/eigen_albo_knn.py": "7ef44c2b01ffee7c30f22dfeb1bd114071235ca36849c9cf36fad223e47058a5",
+      "hktex/modules/geodesic_opt.py": "3343b3488238756ad1e087950ff3531fd9f5bf03371f9821269a5430348a7f30",
+      "hktex/modules/heat_kernel_density_knn.py": "ca20e321618c32c3e36183114f200acd803afd775900e08f6fbf2771f21ccd1c",
+      "hktex/modules/heat_kernel_model.py": "403ee784fd5caa52c99b2439faa2f6f9573c56365cc2f42a293758494f900c4f",
+      "hktex/modules/heat_kernel_model_knn.py": "04d998f0662fc23d6adecd7dafe984a46682f8dce34fbf0de953dba9628087a5",
+      "hktex/modules/heat_kernel_texture.py": "df509d6a31bdfcb73554c5bd7cb9a782ae0042bb953fc30b2ac2a603b6351366",
+      "hktex/modules/heat_kernel_texture_knn.py": "209e9ca95547622f33ef527a302eea85c8aa512645e86c164b8bcf04e7b34783",
+      "hktex/modules/mesh.py": "8b285c59342b71a816e802a5a389902a5aa80dbb6ffd9134ae86a49193af0145",
+      "hktex/modules/mlp_net.py": "c5d9d7b408016a9d1b371658f833a36df1da428ef39b2733813abe6322a5a870",
+      "hktex/modules/pcl_model.py": "e56a62d6202fd994ada151187b6a7b0ff9bced970a833fc8fc83cb8fe7f9c068",
+      "hktex/modules/pcl_texture.py": "7c0fd89e31427d72452b12abb0cd40ee3657d7745a9f879f5e716940ab46b27c",
+      "hktex/modules/tracer.py": "908f578be5fbbc79dd3e0d0671d6dfb9f6e6a8806e2f3d2ff26c63e1de42497f",
+      "hktex/modules/utils.py": "15b1e668da9bb97f9346790e72dee9ad2ebdff4df59bd17bebd50720da6e0ea4",
+      "hktex/rendering/__init__.py": "dae19e5cac79970d8fa8a7e0cd335b54c6cc4756d2aa35945edaf4ee5a9d1c99",
+      "hktex/rendering/base.py": "a4b400a5e5f2f36e58a80123cac2b2ad7926799b628318d43e989440ff417638",
+      "hktex/rendering/diffhk_renderer.py": "0ee0442ead6199857cbe76889a9e6d90d059cbed14cd3df5e2c98bc1b00fc0f9",
+      "hktex/rendering/heat_kernels_density_renderer_knn.py": "afc831c0e04c08f6bfe17399e267b09ed7d2f9cc632660b4ec9a4cacb8883108",
+      "hktex/rendering/heat_kernels_renderer.py": "40f2f8da188c9c8e7f6c8331560cb6e4241302195bbda7c6aa35cf83d6e818d0",
+      "hktex/rendering/heat_kernels_renderer_knn.py": "fb3313a61b260cdbe862985b97afd2e263a87b1c443daf4e7133cfb66c4a03ec",
+      "hktex/rendering/ray_integrator.py": "d374466a71748b119330163462ec9910977601ddeee90c43057ce1779f420ec9",
+      "hktex/rendering/ray_renderer.py": "87523cdce74fefeb5652fabc31a6a47f99bdfe2ac3cd332979f1374dbbddef32",
+      "hktex/rendering/torch_envmap.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hktex/rendering/torch_texture_renderer.py": "04f5f99e5943c6526024debb44e24e195bb52b96273f4a7e8b38ad963006b364",
+      "hktex/rendering/util.py": "8bd43768ee3fa1525c1fa2f914edc3eed3d3fe86471bc4b01e8863cb0f308492",
+      "hktex/rendering/uv_texture_renderer.py": "6df9a51dd39495abb5bf5a95aade6db0d4a83836cc82977d27650b96806bd6bc",
+      "hktex/rendering/vertex_colours_renderer.py": "e65273bca9417fb888fc452e57fce736cead4f09212554f5b367126abae5f37c",
+      "hktex/trainers/__init__.py": "2a1bb3be3bf0101b0705b15c1107f8cf9b7369c5cc3e61cfe4f3fab7425cba9b",
+      "hktex/trainers/base.py": "56e1bcd2d73d2c0632e6d229f055edd483a6c566a05d3c24e808dcc8ceb85fcc",
+      "hktex/trainers/mitsuba_ray_trainer.py": "dc57717e1382bc107af9968a0c5b0ee7d9cd65caa244b0efb26a8a23b1e664c7",
+      "hktex/trainers/mitsuba_trainer.py": "b16eeb4e5e7da3e240e8cf7c1441d55c91c2b26eb3839862c6529bc295e550ad",
+      "hktex/trainers/stat_heat_kernels.py": "71f8759f7abd3343c6d6ef2fd3cfd33a4f5a33c91603b9fb237f01d4ae90b021",
+      "hktex/trainers/utils.py": "892ba45e7a430f47ce95f7a2f6dd5e48bd56452ad19247a9bf9af61ac8d6f4a6",
+      "hktex/trainers/uv_texture.py": "88824b17e6a79396dd604d50283a4e143e9dc15241b2ae5af1de7d1dcf2f0199",
+      "hktex/trainers/uv_texture_pcl.py": "3e9456525b8bf66a8520c9b06c72fce6ff3a19a428b5c83b5f914badd36cce6a",
+      "hktex/trainers/vertex_colours.py": "33e0ae2aac485ebd1f9b8280844ab1e9b65be595ae26f62054e5e5ef55ca9f79",
+      "hktex/trainers/vertex_ray_trainer.py": "53af21fc962429457274be74fee89cfbf13f2f2df4e596d6eb8afb43d71f3ed5",
+      "hktex/triton/__init__.py": "15efccacf9051b19985120030bf86e51be2b8976cf9b79f9164320ca72c74e14",
+      "hktex/triton/distances.py": "07c8a6f1de5b2a05fbf63eff0209d722d6c60c24026d11b34c32e203ff0dd996",
+      "hktex/utils/__init__.py": "2c11bf452231769ca3a2074698e2ac5c2d39833ad2f2c5cd259dde0654bb3d88",
+      "hktex/utils/base.py": "6f91723a844ec4643ca31aefa2569022c2510bca866f36a99dc18ef50ec6dd7f",
+      "hktex/utils/callback.py": "da500e2e7aeeee76c93c1a434697ec02c9fe834d50d6090b40f4876349dffac4",
+      "hktex/utils/cart_bary.py": "2e300454c4b880e046928f2ba69710e7e35424c2881e1eb3f5c04b303dc8b69b",
+      "hktex/utils/color.py": "538a86f0d3e075fe21aaba2acc1e965b7bcdfa0fff4a31507a02dd8ea6b0c767",
+      "hktex/utils/config.py": "940aa02c19c4741c9fa36c691d164a9fe1d99742e9ce544d1070b0f26828d6d1",
+      "hktex/utils/diffusion.py": "cb015f464ebcf63286973c5af1406787c133d6183c1922259e20ab8d81db298c",
+      "hktex/utils/distances.py": "97f025eda045db3b08d7328cf5e2b3a090358336c759f1b4f0752f5ada3079a2",
+      "hktex/utils/geodesics.py": "ff655cba8ee64e219de300d4f691ba8881a2fe1a3b36ebec26af79a95438d5a9",
+      "hktex/utils/image.py": "760cd77f8e5d0eb958cb2aff671dcb191a38375a10930ebad00e9337cc28d7c3",
+      "hktex/utils/lbo.py": "f93df1a42a324e47f33b2bf67e4251401ce642c5b859101436dc47316eb0d6bb",
+      "hktex/utils/local_reference_frames.py": "00c62202373b227a557138bd3de9a82aba8484975ba6884c49249f2839397ed1",
+      "hktex/utils/mesh.py": "d70489a6b8ba647df723cfbca9ba7fe7ab7b28cc8b932633ff8d2c369c49ca59",
+      "hktex/utils/metrics.py": "016c0e4e9bc9de67a5d4f925e947f1d146adf8775fbb0a2721c2c38504efa919",
+      "hktex/utils/misc.py": "71a6a00aac83a89d97df61aba180afb6490be33a1acbd890c77665f4b18c1218",
+      "hktex/utils/mitsuba.py": "5263cd6063f3dd863510211fbf3e5e94e3cbe2813a4ccf65ed53aa41a6dab4b0",
+      "hktex/utils/pcl_losses.py": "b15dee1a1cb2f892732cc814189f2449d544ba9e512ea288483996e1a30bee33",
+      "hktex/utils/repr_patches.py": "70f9e21f2fce17a62ae6f84bc1c9c2d31995ea0b4a71dbc8ed799e53bce310c7",
+      "hktex/utils/sampling.py": "e1858198860495bc3f6adbac4afe46cf361a561e8593d600f23fa05f98cf763c",
+      "hktex/utils/typing.py": "3fa4b9db140907632caf34ccec889a5c31da55e46f1a8b423cdf654570fd317c",
+      "hktex/utils/video.py": "ff885057c29c6b35723c574936525a2f511116849829661d15ad3ab6389908b3",
+      "hktex_splatting/__init__.py": "921ed8ea20f36f63c936b5962dd2a08678679799d4cd8957b919391fe002e2b1",
+      "hktex_splatting/__main__.py": "55860b63afbba1564b977a5bf58d8fb275f654862ecbee40f68ded0401e59f73",
+      "hktex_splatting/cli.py": "218a24f4762051b0fd983c70cc1880bdc871fab1b9d7ced1e41430ca722ac992",
+      "hktex_splatting/knn_heat/__init__.py": "b26540dac07ac21ba45f234846c073570bb419812a7b036b584d2f761d1f36f8",
+      "hktex_splatting/knn_heat/packed_support.py": "9b8cd375758cc00e567c3c53dd5b5decb2ea20b2fa38c5b3b43972e998ac1f58",
+      "hktex_splatting/knn_heat/triangle_kernel_support.py": "d9d1984ca3721ea9f4a52bc4fcbd9ce3fa756c785cf804d8237b9981de0631e0",
+      "hktex_splatting/modules/__init__.py": "149ad336310f79d77ee5467f6b78a8421348a81015ea4026540df63780e90da9",
+      "hktex_splatting/modules/spectral_heat_coefficients.py": "e2ad93a2631d0cc99b244f6d2c7d95eb9f62d188e37ffe4fcc52d1d6dee0a534",
+      "hktex_splatting/modules/spectral_heat_field.py": "debbff7ea3dabc1b2353f421f8bb4fcf5bfeb506f032b0779e7fb4f5799391ce",
+      "hktex_splatting/prepare_assets.py": "38ce4c2b525c4386bc3554f27b7a6df392d7c2429066954b738a78620a265be8",
+      "hktex_splatting/rendering/__init__.py": "1535e0c29cc5a46a48423c875f604bb43c0ea006aa1e5be3d93f59ba270ab8e1",
+      "hktex_splatting/rendering/camera_raster.py": "034c335252a4ed42f7e4e4d9996cd5bff3d35cbcde6f805e1e19f640c6fa0c54",
+      "hktex_splatting/rendering/cameras.py": "794792990f2f6b12f52b698bdccd2d6dc2bc6f6030f8b8ca87ed12950cd5f176",
+      "hktex_splatting/rendering/cuda_mesh_raster.py": "64558a7df4d18d8daee29c18b6a31eb58be5494c655275a934576764a18bf4f4",
+      "hktex_splatting/rendering/device_camera.py": "a6baa7955aa984f7447495dc6f2546b04fc3d80d38d0acdf6668b6651edf3252",
+      "hktex_splatting/rendering/fast_raster.py": "979ead9eee3e565dd4dde52a7440b977668383bd777cb8922642417dd95d560e",
+      "hktex_splatting/rendering/gpu_dispatch.py": "fea888f44e8629f7d8be36ed58a11d552c91874b3dc87502d95b72f9778edd34",
+      "hktex_splatting/rendering/heat_kernel_splatting.py": "cda6f81646bf0592dc4e6ecf791814f687c900e09bf5d3f87d6d137b80a8aa0c",
+      "hktex_splatting/rendering/mesh_visibility_raster.py": "64cc5cca007220e7d1b50a2b5dda389c94526313c39957a386382aa761451abe",
+      "hktex_splatting/rendering/native_reference.py": "efdd13669301e21656e2fcdc3a4a0d9c947c5e5705d77d9dfcd56eb509134495",
+      "hktex_splatting/rendering/prepared_geometry.py": "0f5873fd85659bcb99065d0f5c05903ca4457b35a37050528b6a14cd017d560f",
+      "hktex_splatting/rendering/reference_mesh.py": "964a3b92668e311e8c813dd791d7e3e8d9e74a95d4a43977dd357a75f3b858e6",
+      "hktex_splatting/rendering/resident.py": "1b059601d869d2ef443ada21e648afab3bab5006a5d6ac9304dc5082abb48d2e",
+      "hktex_splatting/rendering/splat_autograd.py": "7d8576de185000e56081bebbda1273d5057e249732e3682d235894818df591ad",
+      "hktex_splatting/rendering/triangle_tile_layout.py": "c68b695eeeb936004e2291c6348a4e7475b54ccc076b4a558ecd0a12eca109ea",
+      "hktex_splatting/training/__init__.py": "1af227663fef58290b587e4bba0808680c880043a9cdfcd06ca9c3d6537b07ed",
+      "hktex_splatting/training/adaptive_density.py": "e938e411d39c7edc17b4d625552aadbcbdb8f7aa540b823a7b023e467618aeea",
+      "hktex_splatting/training/camera_supervision.py": "306749c4ad67978bd767243c3b899a6fedb2d92952871ba82e993edc4c6b7304",
+      "hktex_splatting/training/custom_training.py": "47314e6e909d310cd682355752de0143761de0ba838448b4d463652f121302cd",
+      "hktex_splatting/training/kernel_optimizer.py": "8a9f1edf22cd4d86770bffa6e4fb024c35a5b340b517bd0d541df38418438537",
+      "hktex_splatting/training/sample_tile_geometry.py": "e9705830033c0be1669893cae29d4c4529c1682d9d79a9b0532abb6c6e250b7a",
+      "hktex_splatting/training/surface_adapter.py": "b51dda3a9581ab0aa3cfe13d79119875474b5d80b46cb75f7ecc9182983b9872",
+      "hktex_splatting/training/surface_profile.py": "acc43a3efb7e53819f0cc4fa556c05f99289239ad41e5f13179f360cfd582ec2",
+      "hktex_splatting/training/target_texture.py": "59fabdf4f7b698ee68f96b0ec272fe3f8171f694d2f853d69ca77140212c8526",
+      "hktex_splatting/training/training_checks.py": "9818197ce29ed43d91e7dcf5ab635a6655341acd35ff99f93f49b1c30fe8188d",
+      "hktex_splatting/training/uv_training.py": "f055a0df667bd58a27cbc82b2b0b5c71473a6bb1616987f489e85977ffcff77e",
+      "hktex_splatting/triton/__init__.py": "e933d464d2b9668bedd91cea36c866455f1a4c3c3d0af18901e11fc46ce189a4",
+      "hktex_splatting/triton/heat_kernel_backward.py": "34d4c8d5439d9b286c7c3aee8968d7434ae6858b27d1c442d392f94cdba5ca09",
+      "hktex_splatting/triton/heat_kernel_splatting.py": "e527414d5ec3a454503b346e86416d45b4b41121607caf748478a06fc3b24696",
+      "hktex_splatting/triton/resident_gpu.py": "3c6988cfe9eeb1723fd45f8d75d3acb33430643d79b0b9b7e8823a4922230996",
+      "hktex_splatting/triton/spectral_heat_coefficients.py": "7717ede80674daf79eaee0a9fd30e8744a9f3747636b44ba58a5f5ab3e857d5e",
+      "hktex_splatting/triton/spectral_support_distances.py": "589ec35064faa00cdc9abf57e061744314341fe4fda793a1e84bfdc9193a987b",
+      "hktex_splatting/triton/splat_contributions.py": "6ee1f1dd4099183761e7d53b866090bd98bd20ab2928f9db560df1356e355ec3",
+      "hktex_splatting/triton/splat_reconstruction.py": "ab827734bb1529a2e74e6162fa7c19d717d285290f4771c7fd0430cce897d5dc",
+      "hktex_splatting/utils/__init__.py": "b56e840a046a7411b9bd1102a0cbebc7896ab5936775141e978d6c4008d16f6a",
+      "hktex_splatting/utils/compiler_runtime.py": "034f97cfc26a646b6f7627faa07e3600589fa9308ecb2aa187a2ddf20504eef4",
+      "hktex_splatting/utils/experiment_io.py": "190b135c02296a9b983de8b3c00d5c915d048e07a9ccfed8f01323a1d0f62e8c",
+      "hktex_splatting/utils/metrics.py": "f3008399ea4af6cfcb4729435ccc4caaa4bc2d688d2468a7d51931689753c4d0",
+      "hktex_splatting/utils/reference_assets.py": "291731ccfd0c9ceff34d4ba86801c48df124ca6ddd4176ab7d86fb180c3463ae",
+      "hktex_splatting/utils/support_debug.py": "5b44b1b464e082b37d6f32c4c5244145820a242e70f4a67c68bbfb48451ebab2",
+      "hktex_splatting/utils/training_profile.py": "bc23205e5e4f844c263244e08e7878898f4cc61a72b3f01981a8baf73625ff0a",
+      "interactive_density_knn.py": "5590aead76ba87a2a3f4a49a419212264c37b42e3488df406bbf68567e454804",
+      "optimisation.py": "143d62e46b45159e197c28aef7038e3502c18f6eb60c300ec6d20135c31dd405",
+      "pyproject.toml": "c5679584c5114070b4a4d14af4c0c870c63b4bdc66739b716378366d5a0c08ca",
+      "splatting_script/__init__.py": "3d16b142c7f60bce10c98c64663d3b2d466b551de4982895f5f014baa4b1ae02",
+      "splatting_script/benchmarks/__init__.py": "1d762db7bf916702a3cdd15044d612e00a2ba03e200fa9a3a6f3a6b529b7ae6d",
+      "splatting_script/benchmarks/camera_scaling.py": "8a38b162acbcd86e29ebde4af66e2c3706cd676f3433fa307c668ff0840ef3c5",
+      "splatting_script/benchmarks/compare_training.py": "fefd62e58f62e05960eb55bc992c8c17a7c99eb62df94328db087d62862061d7",
+      "splatting_script/benchmarks/legacy/__init__.py": "c3a78276129fb64deaecfa3854ea2aa758e9c90c8ab6399687bd080df17541ac",
+      "splatting_script/benchmarks/legacy/geodesic_capture.py": "18c91a0cb8823261d27b774512979bd735d2dab23157760b1578f683df597a93",
+      "splatting_script/benchmarks/pipeline_profile.py": "7d9a9abca1af36af1e6b26320d75da888f3e5de8913b6a32db8989a58a6e3ae3",
+      "splatting_script/benchmarks/pipeline_report.py": "8111e4e7e3158e09663169402f57157343438400298c8a9d60b8c6c84333fcf0",
+      "splatting_script/benchmarks/pipeline_trace.py": "e4d54709ab0eb892a056111c2684630db20f9d9711a139bebcbdd48c049401e1",
+      "splatting_script/benchmarks/pipeline_workflow.py": "fac1bbb1df74a81c197de0133e82035c6320e98c58ee808d87be98494c00bc0b",
+      "splatting_script/benchmarks/profile_training_report.py": "70a158b9cd9b8210943de9f512f350909dd4b35b83456069c55d4cf7b3da13a6",
+      "splatting_script/benchmarks/renderer_comparison.py": "f649ec26c7512f75e3dcc737ffbb8645e6479a2124217746c569ce34058a3ba6",
+      "splatting_script/benchmarks/spectral_distances.py": "ab597d43e9ea4318dbfc07a590d6628b029f2c76f6855b7376c527bf4332d9fe",
+      "splatting_script/benchmarks/training_research.py": "3e7e53f838979d76edcce262b65de6df402506cb87f6115196b2ac71f039114a",
+      "splatting_script/configs/__init__.py": "a85fd3f50cdb90c2d6b8415a462d3e275bf83d8ab678ba2f20f29f1c5e10d1aa",
+      "splatting_script/experiments/__init__.py": "8b346b218a50ce05e30bc25e0fd4c5c7285640928f4aed8f4e5db3c6f0cf61a2",
+      "splatting_script/experiments/compare_backends.py": "b9e989cbc26eca9c2960fc86f1e2d49bcec5ff94cc9a6316d817d0672f09e486",
+      "splatting_script/experiments/train_surface.py": "f90f5f0a773f0d5055081594801cdc73b8f55ee9b166b9d64418efeea996ea27",
+      "splatting_script/maintenance/__init__.py": "78c437ca0a85831d7f7098a5344721c1c2f08cf3a0cdb47d1b51f6138ef06d4d",
+      "splatting_script/maintenance/recovery.py": "db9219c333a66d10da7885ffbb6260a9eb78ee98eca8303e51104143c8c69981"
+    },
+    "surface_options": {
+      "support_cap": 128,
+      "max_contributions": 16777216,
+      "max_buffer_mib": 512,
+      "verify_samples": 1024,
+      "trace_diagnostics": false,
+      "surface_adapter": "direct",
+      "profile_start": 0,
+      "profile_steps": 0
+    },
+    "selector_merge": "row-radix",
+    "density_policy": "original",
+    "optimizer_policy": "original",
+    "cache_surface_sampling": false,
+    "training_plots": false,
+    "precision": {
+      "matmul": "high",
+      "tf32": true
+    },
+    "gpu_uuid": "0fd6375e-c4e2-dbaa-dcda-aaf891750c71",
+    "config_overlay_sha256": "b2f4f06f1bf04382fb8ed54c81f11dd3c0ef3d56e757ac546b6227be985502df",
+    "tracer_policy": {
+      "type": "modules.gpu-geodesic-tracer",
+      "avoid_holes": false,
+      "max_iterations": 9223372036854775807
+    },
+    "initialization_policy": "shared-camera-initial-model",
+    "software": {
+      "torch": "2.10.0+cu129",
+      "triton": "3.6.0",
+      "numpy": "2.2.6",
+      "numba": "0.61.2",
+      "mitsuba": "3.7.1",
+      "digeo": "0.0.4",
+      "faiss-gpu-cuvs": "not recorded under this package name",
+      "omegaconf": "2.3.0",
+      "nvdiffrast": "0.4.0",
+      "nvdiffrast_source": {
+        "url": "https://github.com/NVlabs/nvdiffrast.git",
+        "vcs_info": {
+          "commit_id": "253ac4fcea7de5f396371124af597e6cc957bfae",
+          "requested_revision": "253ac4fcea7de5f396371124af597e6cc957bfae",
+          "vcs": "git"
+        }
+      },
+      "faiss_module": "1.13.1"
+    },
+    "cuda": "12.9",
+    "torch_cpu_threads": 1
+  },
+  "first_frame_seconds": 37.113954732980346,
+  "frame_seconds": [
+    0.15070987399667501
+  ],
+  "median_frame_seconds": 0.15070987399667501,
+  "fps": 6.635265317931738,
+  "torch_peak_allocated_gib": 2.1375346183776855,
+  "torch_peak_reserved_gib": 3.666015625,
+  "setup_seconds": 55.917018515989184,
+  "worker_seconds": 94.01644900298561,
+  "torch_version": "2.10.0+cu129",
+  "cuda": "12.9",
+  "gpu": "_CudaDeviceProperties(name='NVIDIA A100-PCIE-40GB', major=8, minor=0, total_memory=40440MB, multi_processor_count=108, uuid=0fd6375e-c4e2-dbaa-dcda-aaf891750c71, pci_bus_id=59, pci_device_id=0, pci_domain_id=0, L2_cache_size=40MB)",
+  "gpu_uuid": "0fd6375e-c4e2-dbaa-dcda-aaf891750c71",
+  "seed": 0,
+  "frames": 1,
+  "warmup": 0,
+  "model_unchanged": true,
+  "equivalent_workloads": false
+}

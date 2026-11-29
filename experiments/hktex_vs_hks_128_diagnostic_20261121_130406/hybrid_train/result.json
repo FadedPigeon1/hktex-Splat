@@ -1,0 +1,370 @@
+{
+  "status": "DIAGNOSTIC_COMPLETE",
+  "backend": "hybrid",
+  "initial_identity": {
+    "model": "60510b6171cc936020d140f95ae0e42edc0fd2b2c26bae78558aac72065acd3a",
+    "rng": "e0fb5aaeb53a942af982f0e5e8f339031499114429b350a4b80013cd9e1c6551",
+    "sampler": "a51ad9ee4c1a460069eb1e05d3a1ed269248ccad439b710ccc2095ab03bd169f",
+    "evaluation": "019c3e2d5f69e79400e4b8f509adbdf1968754732232baa97442af3c6234af3f"
+  },
+  "completed_updates": 5000,
+  "initialization": {
+    "policy": "shared-camera-initial-model",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/hktex_vs_hks_128_diagnostic_20261121_130406/native_verify/initial.pt",
+    "model_before_sha256": "60510b6171cc936020d140f95ae0e42edc0fd2b2c26bae78558aac72065acd3a",
+    "copied_fields": [],
+    "model_after_sha256": "60510b6171cc936020d140f95ae0e42edc0fd2b2c26bae78558aac72065acd3a"
+  },
+  "original_optimise_call_seconds": 246.0324037000537,
+  "memory": {
+    "allocated_bytes": 2557548544,
+    "reserved_bytes": 9831448576
+  },
+  "final_kernel_count": 4262,
+  "density_parameter_change_steps": [
+    400,
+    600,
+    800,
+    1000,
+    1200,
+    1400,
+    1600,
+    1800,
+    2000,
+    2200,
+    2400,
+    2600,
+    2800,
+    3000,
+    3200,
+    3400
+  ],
+  "density_parameter_replacement_steps": [
+    400,
+    600,
+    800,
+    1000,
+    1200,
+    1400,
+    1600,
+    1800,
+    2000,
+    2200,
+    2400,
+    2600,
+    2800,
+    3000,
+    3200,
+    3400
+  ],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "b46eaace165bb3f6b525fad076ffbc2278ded591806fad6598dd2a4cab205ddf",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "diagnostic_unvalidated": true,
+  "strict_render_gate_passed": true,
+  "diagnostic_render_variation_accepted": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        4262,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        4262
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        4262
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        4262
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        4262
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        4262,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": null,
+  "surface_optimization": {
+    "fixed_bound_bytes": 39000000,
+    "fixed_bound_cache_budget_fallback": false,
+    "gpu_selector_batch_faces": 512,
+    "sample_layout": "rasterized_camera_pixels",
+    "selector_merge": "row-topk"
+  },
+  "supervision": "camera",
+  "raster_backend": "nvdiffrast",
+  "raster_near": 0.01,
+  "support_pruning": "none",
+  "corner_evaluation": "parallel",
+  "device_visibility": true,
+  "batch_identity_scope": "camera metadata only; no per-step pixel fingerprint",
+  "raster_validation": {
+    "passed": true,
+    "interior_samples": 201,
+    "bary_max_abs": 1.1367979202425715e-07,
+    "scope": "32-square synthetic GPU setup check; raster edges are not bit-exact CPU coverage"
+  },
+  "visibility": "fresh",
+  "camera_geometry_builds": 0,
+  "camera_geometry_hits": 0,
+  "camera_workload": {
+    "visible_pixels": 15256,
+    "visible_triangles": 4288,
+    "pixels_per_triangle": 3.5578358208955225,
+    "screen_tiles": 256,
+    "scope": "Most recent HKS camera frame; not a whole-run average"
+  },
+  "camera_selector_stats": {
+    "backend": "resident",
+    "dynamic_topology_policy": "fresh_each_forward",
+    "dynamic_cache_hits": 0,
+    "support_id_d2h_bytes": 0,
+    "dynamic_h2d_bytes": 0,
+    "explicit_d2h_calls": 1,
+    "transfer_bytes": 32,
+    "allocation_metadata_bytes": 32,
+    "allocation_syncs": 1,
+    "candidate_chunks": 34,
+    "retained_pairs": 319627,
+    "geometry_reused": false,
+    "dispatch_reused": false,
+    "coefficient_topology_reused": false,
+    "metadata_backend": "triton_block_scan",
+    "support_selector": "fused",
+    "fused_chunks": 9,
+    "source_count": 4262,
+    "distance_layout": "face4_source16",
+    "row_radix_fallback": null,
+    "pruning_requested": "none",
+    "pruning_used": false,
+    "pruning_unused_reason": null,
+    "selector_fallback": null,
+    "native_distance_fallback": null,
+    "native_topk_fallback": null,
+    "selection_algorithm": "row_topk",
+    "selection_tie_policy": "distance_then_source_id",
+    "source_tile_size": null
+  },
+  "target_sampling": "gpu",
+  "target_texture_validation": {
+    "passed": true,
+    "exact": true,
+    "materials": 1,
+    "device": "cuda:0",
+    "scope": "Setup nearest-texel lookup check; UV interpolation remains the original NumPy einsum",
+    "device_interpolation": {
+      "passed": true,
+      "exact": true,
+      "samples": 1024,
+      "scope": "First bounded device frame sample; not an exhaustive texel-boundary proof"
+    }
+  },
+  "target_texture_device_bytes": 205527616,
+  "target_timing_scope": "Host UV/target preparation and GPU enqueue; CUDA completion is covered by synchronized training/worker times",
+  "camera_data_stats": {
+    "frames": 5000,
+    "raster_seconds": 4.881904253736138,
+    "target_seconds": 3.7908076625317335,
+    "raster_calls": 5000,
+    "visibility_hits": 0,
+    "visibility_invalidations": 0,
+    "visibility_bytes": 0
+  },
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 22.312691716477275,
+    "seed_and_mesh_data_setup": 0.610264215618372,
+    "sampler_cache_setup": 2.068509867414832,
+    "trainer_model_and_spectral_setup": 4.178686801344156,
+    "controls_provenance_and_final_gpu_wait": 4.575740002095699
+  },
+  "loop_before_receipt_seconds": 13.696914022788405,
+  "initial_receipt_and_gates_seconds": 47.852564653381705,
+  "density_policy": "hks",
+  "optimizer_policy": "original",
+  "density_configuration": [
+    {
+      "start_iter": 400,
+      "stop_iter": 3500,
+      "interval": 200,
+      "max_kernels": 5000,
+      "min_kernels": 1000,
+      "growth_ratio": 0.1,
+      "prune_ratio": 0.02,
+      "error_threshold": 0.03,
+      "min_observed_steps": 20
+    }
+  ],
+  "density_events": [
+    {
+      "step": 400,
+      "before": 1000,
+      "after": 1100,
+      "added": 100,
+      "removed": 0
+    },
+    {
+      "step": 600,
+      "before": 1100,
+      "after": 1188,
+      "added": 110,
+      "removed": 22
+    },
+    {
+      "step": 800,
+      "before": 1188,
+      "after": 1283,
+      "added": 118,
+      "removed": 23
+    },
+    {
+      "step": 1000,
+      "before": 1283,
+      "after": 1386,
+      "added": 128,
+      "removed": 25
+    },
+    {
+      "step": 1200,
+      "before": 1386,
+      "after": 1513,
+      "added": 138,
+      "removed": 11
+    },
+    {
+      "step": 1400,
+      "before": 1513,
+      "after": 1660,
+      "added": 151,
+      "removed": 4
+    },
+    {
+      "step": 1600,
+      "before": 1660,
+      "after": 1826,
+      "added": 166,
+      "removed": 0
+    },
+    {
+      "step": 1800,
+      "before": 1826,
+      "after": 2008,
+      "added": 182,
+      "removed": 0
+    },
+    {
+      "step": 2000,
+      "before": 2008,
+      "after": 2207,
+      "added": 200,
+      "removed": 1
+    },
+    {
+      "step": 2200,
+      "before": 2207,
+      "after": 2422,
+      "added": 220,
+      "removed": 5
+    },
+    {
+      "step": 2400,
+      "before": 2422,
+      "after": 2658,
+      "added": 242,
+      "removed": 6
+    },
+    {
+      "step": 2600,
+      "before": 2658,
+      "after": 2922,
+      "added": 265,
+      "removed": 1
+    },
+    {
+      "step": 2800,
+      "before": 2922,
+      "after": 3209,
+      "added": 292,
+      "removed": 5
+    },
+    {
+      "step": 3000,
+      "before": 3209,
+      "after": 3527,
+      "added": 320,
+      "removed": 2
+    },
+    {
+      "step": 3200,
+      "before": 3527,
+      "after": 3877,
+      "added": 352,
+      "removed": 2
+    },
+    {
+      "step": 3400,
+      "before": 3877,
+      "after": 4262,
+      "added": 387,
+      "removed": 2
+    }
+  ],
+  "training_plots": false,
+  "scope": "Camera rasterization (policy fresh), target lookup, image-space forward/backward, adaptive density and optimization. Complete worker includes setup/evaluation/saving; first frame and initial gates precede training interval. Unlit RGB, not relighting.",
+  "training_interval_seconds": 184.48287972435355,
+  "loop_setup_and_initial_gates_seconds": 61.54952457547188,
+  "final_loss": 0.016882268711924553,
+  "batch_sequence_sha256": "9d83ab4b21764f96084400ea0f4edbfca8c1073d030700c26e93c88e16f8a29f",
+  "final_model_sha256": "3adae3afab3e8da851f613983529ff75f0d0ccc33696f0a93175e908058a996c",
+  "final_checkpoint_sha256": "bbf9e0ae50bbe5ca1e9327a45d19c2ced2a909f037cc61cd80f5be4f5050e68d",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.008791587315499783,
+      "psnr_db": 20.55932706254228,
+      "exact_match": false
+    },
+    "trained_backend": {
+      "mse": 0.008457382209599018,
+      "psnr_db": 20.727640421450545,
+      "exact_match": false
+    }
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 291.49604336358607
+}

@@ -1,0 +1,131 @@
+{
+  "status": "COMPLETE",
+  "backend": "hybrid",
+  "initial_identity": {
+    "model": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003",
+    "rng": "dddef5a7dc66d79ba1fbd94666dbb89644fa93f594cb30a8c1eb8560ff258f7a",
+    "sampler": "34c82ff3a00d57043c66bab09323bfb339803d68c2f25f747c39c593a2f1f9c7",
+    "evaluation": "015fb75c5cdebf1c66d45e88a0d7cfd38bfd23304e198853d6a6c4fb2e8edb3d"
+  },
+  "completed_updates": 1001,
+  "initialization": {
+    "policy": "shared-kernel-placement",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/surface_boundary_stop_shared_1001/native_verify/initial.pt",
+    "model_before_sha256": "208122fec7abc5ef76586bf6a3df77c2ecf56fcd607c94276f7d65db2837590a",
+    "copied_fields": [
+      "_kernel_face_ids",
+      "_kernel_locations"
+    ],
+    "model_after_sha256": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003"
+  },
+  "original_optimise_call_seconds": 199.26232081651688,
+  "memory": {
+    "allocated_bytes": 2173190656,
+    "reserved_bytes": 3959422976
+  },
+  "final_kernel_count": 5000,
+  "density_parameter_change_steps": [
+    400,
+    500,
+    600,
+    700,
+    800
+  ],
+  "density_parameter_replacement_steps": [
+    400,
+    500,
+    600,
+    700,
+    800,
+    1000
+  ],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "73adccdb415b3bcd3446e31a67de5c6b0835eceeff383b6e9132ef057f649fce",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": {
+    "format": "hktex_geodesic_diagnostics_v1",
+    "calls": 1000,
+    "attempted_sample_events": 2385143,
+    "failed_sample_events": 0,
+    "failed_call_count": 0,
+    "saved_cases": 0,
+    "failed_event_fraction": 0.0,
+    "events": [],
+    "scope": "Diagnostic CUDA synchronization/copy overhead included. Counts include optimizer and out-of-place density/setup calls; indices are local to each trace batch, not persistent kernel IDs. Only negative raw end-face IDs are counted, matching the original warning condition."
+  },
+  "scope": "Inherited original training lifecycle plus receipt/validation/plot overhead. HKS sample packing and trace-tape work are included. No camera-render timing claim.",
+  "training_interval_seconds": 87.29255757294595,
+  "final_loss": 0.016514286398887634,
+  "batch_sequence_sha256": "dbecff830d646cb7ea6f6de19650afc6e586db4a3ca13c920ce300c9adcef8d5",
+  "final_model_sha256": "4ac11282d2b5b3e462fd98c3482e306d9d0c01a1c86c0299c3465afe7687f77c",
+  "final_checkpoint_sha256": "95e7d2a4aeca78e560ceb378b373fcffe5246c93affb3f8a694061b86bb674cb",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.00554302055388689,
+      "psnr_db": 22.562535110118848,
+      "exact_match": false
+    },
+    "trained_backend": {
+      "mse": 0.005536226090043783,
+      "psnr_db": 22.567861823422213,
+      "exact_match": false
+    }
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 308.9323637634516
+}

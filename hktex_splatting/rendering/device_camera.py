@@ -1,7 +1,8 @@
-"""Fresh GPU visibility snapshots and triangle/tile dispatch geometry for HKS.
+"""Pack rasterized face IDs and barycentrics into HKS device buffers.
 
-Pixel/face arrays remain device tensors. Dynamic allocation still reads the
-existing four scalar support counts; this is not a zero-synchronization path.
+DeviceCameraSurface owns a frame's foreground pixels and tile layout.
+DeviceCameraDispatch groups those pixels by face and tile for support counts
+and allocation sizing. Spectral query embeddings are gathered on demand.
 """
 from types import SimpleNamespace
 import torch
@@ -22,13 +23,37 @@ class DeviceCameraSurface:
                 pixels is not None and pixels.ndim == 1 and pixels.dtype == torch.int64 and
                 pixels.device == ids.device and pixels.is_contiguous() and
                 max(len(faces), ids.numel(), len(pixels)) < 2**31)
-        if fast:
-            self._prepare_fused(faces, embedding, ids, bary, pixels)
-            return
-        torch._assert_async(((ids >= -1) & (ids < len(faces))).all(),'Invalid raster triangle IDs')
-        self.faces,self.embedding = faces,embedding
-        self.ids = ids.clone(); self.shape = tuple(ids.shape); self.camera = None
+        self.faces, self.embedding = faces, embedding
+        self.ids = ids.clone()
+        self.shape = tuple(ids.shape)
+        self.camera = None
         self.tile_size = 8
+        height, width = self.shape
+        self.tiles_x = (width + 7) // 8
+        self.tile_count = self.tiles_x * ((height + 7) // 8)
+
+        if fast:
+            self._prepare_fused(bary, pixels)
+        else:
+            self._prepare_tensor(bary, pixels)
+
+        self.active = self.tile_lengths > 0
+        self.active_tile_count = min(self.tile_count, len(self.pixels))
+        self._derived = {}
+        self._names = ('faces', 'embedding', 'ids', 'pixels', 'face_ids', 'bary',
+                       'active_ordinals', 'tiles', 'tile_lengths', 'active', 'tile_pixels')
+        if fast:
+            self._names += ('_fused_pixel_counts',)
+        self._buffers = tuple(getattr(self, name) for name in self._names)
+        self._versions = tuple(buffer._version for buffer in self._buffers)
+        self.dispatch_geometry = DeviceCameraDispatch(self)
+        self.device_visibility = True
+
+    def _prepare_tensor(self, bary, pixels):
+        """Pack foreground pixels with Torch for the reference and fallback path."""
+        ids = self.ids
+        torch._assert_async(((ids >= -1) & (ids < len(self.faces))).all(),
+                            'Invalid raster triangle IDs')
         if pixels is None:
             self.pixels = torch.where(self.ids.flatten() >= 0)[0]
         else:
@@ -40,44 +65,33 @@ class DeviceCameraSurface:
                 ((self.ids >= 0).sum() == len(pixels)), 'Prepared pixels differ from current visibility')
             self.pixels = pixels.clone()
         self.face_ids = self.ids.flatten()[self.pixels].long()
-        self.bary = bary.reshape(-1,3)[self.pixels].to(embedding.dtype).clone()
+        # Advanced indexing gives these barycentrics their own storage.
+        self.bary = bary.reshape(-1, 3)[self.pixels].to(self.embedding.dtype)
         torch._assert_async((torch.isfinite(self.bary).all() & (self.bary >= -2e-6).all() &
-                            ((self.bary.sum(1)-1).abs() <= 2e-6).all()),'Invalid device barycentrics')
-        # Graph support defers pixel embeddings to diagnostics. Spectral support
-        # uses this lazy gather for KNN; heat still comes from triangle corners.
-        self._derived={}
-        self.active_ordinals = torch.arange(len(self.pixels),device=ids.device,dtype=torch.int32)
-        h,w = self.shape; self.tiles_x = (w+7)//8; self.tile_count = self.tiles_x*((h+7)//8)
-        self.tiles = self.pixels//w//8*self.tiles_x+self.pixels%w//8
-        self.tile_lengths = torch.zeros(self.tile_count, device=ids.device, dtype=torch.int64)
-        self.tile_lengths.scatter_add_(0, self.tiles, torch.ones_like(self.tiles))
-        self.tile_lengths = self.tile_lengths.int()
-        self.active = self.tile_lengths > 0
-        self.active_tile_count = min(self.tile_count,len(self.pixels))  # Safe queue-capacity upper bound.
-        self.tile_pixels = torch.full((self.tile_count,64),-1,device=ids.device,dtype=torch.int32)
-        # Physical 8x8 lanes need no pixel sort/scan. Every consumer checks -1,
-        # so foreground holes stay empty instead of requiring compact tile rows.
-        lanes = (self.pixels//w % 8)*8+self.pixels % w % 8
+                            ((self.bary.sum(1) - 1).abs() <= 2e-6).all()), 'Invalid device barycentrics')
+        self.active_ordinals = torch.arange(len(self.pixels), device=ids.device, dtype=torch.int32)
+        width = self.shape[1]
+        rows, columns = self.pixels // width, self.pixels % width
+        self.tiles = rows // 8 * self.tiles_x + columns // 8
+        self.tile_lengths = torch.zeros(self.tile_count, device=ids.device, dtype=torch.int32)
+        self.tile_lengths.scatter_add_(0, self.tiles, torch.ones_like(self.active_ordinals))
+        # Physical lanes preserve the foreground holes without sorting pixels.
+        lanes = (rows % 8) * 8 + columns % 8
+        self.tile_pixels = torch.full((self.tile_count, 64), -1, device=ids.device, dtype=torch.int32)
         self.tile_pixels[self.tiles, lanes] = self.active_ordinals
-        self._names = ('faces','embedding','ids','pixels','face_ids','bary','active_ordinals','tiles','tile_lengths','active','tile_pixels')
-        self._buffers = tuple(getattr(self,n) for n in self._names); self._versions = tuple(t._version for t in self._buffers)
-        self.dispatch_geometry = DeviceCameraDispatch(self)
-        self.device_visibility = True
 
-    def _prepare_fused(self, faces, embedding, ids, bary, pixels):
-        """Same immutable snapshot as the tensor path, packed in one device pass."""
+    def _prepare_fused(self, bary, pixels):
+        """Pack the same visibility buffers in one Triton pass."""
         import triton
         from hktex_splatting.triton.heat_kernel_splatting import prepare_camera_surface
-        self.faces, self.embedding = faces, embedding
-        self.ids, self.pixels = ids.clone(), pixels.clone()
-        self.shape = tuple(ids.shape); self.camera = None; self.tile_size = 8
-        h, w = self.shape
-        self.tiles_x = (w+7)//8; self.tile_count = self.tiles_x*((h+7)//8)
-        if len(faces)*self.tile_count >= 2**63:
+
+        self.pixels = pixels.clone()
+        ids, faces = self.ids, self.faces
+        if len(faces) * self.tile_count >= 2**63:
             raise ValueError('Device camera exceeds indexing limits')
         count, device = len(pixels), ids.device
         self.face_ids = torch.empty(count, device=device, dtype=torch.int64)
-        self.bary = torch.empty((count,3), device=device, dtype=embedding.dtype)
+        self.bary = torch.empty((count,3), device=device, dtype=self.embedding.dtype)
         self.active_ordinals = torch.empty(count, device=device, dtype=torch.int32)
         self.tiles = torch.empty(count, device=device, dtype=torch.int64)
         self.tile_lengths = torch.zeros(self.tile_count, device=device, dtype=torch.int32)
@@ -87,24 +101,15 @@ class DeviceCameraSurface:
         prepare_camera_surface[(triton.cdiv(max(ids.numel(),count),128),)](
             self.ids, bary, self.pixels, self.face_ids, self.bary, self.active_ordinals,
             self.tiles, self.tile_lengths, self.tile_pixels, self._fused_pixel_counts,
-            flags, count, ids.numel(), len(faces), w, self.tiles_x, 128,
+            flags, count, ids.numel(), len(faces), self.shape[1], self.tiles_x, 128,
             num_warps=4, enable_fp_fusion=False)
         torch._assert_async((flags[0] == 0) & (flags[1] == count),
             'Invalid device camera IDs, foreground pixels or barycentrics')
-        self.active = self.tile_lengths > 0
-        self.active_tile_count = min(self.tile_count,count)
-        self._derived = {}
-        self._names = ('faces','embedding','ids','pixels','face_ids','bary','active_ordinals',
-                       'tiles','tile_lengths','active','tile_pixels','_fused_pixel_counts')
-        self._buffers = tuple(getattr(self,n) for n in self._names)
-        self._versions = tuple(t._version for t in self._buffers)
-        self.dispatch_geometry = DeviceCameraDispatch(self)
-        self.device_visibility = True
 
     def valid(self):
-        return (all(getattr(self,n) is t for n,t in zip(self._names,self._buffers)) and
-                tuple(t._version for t in self._buffers) == self._versions and
-                all(t._version==version for t,version in self._derived.values()))
+        return (all(getattr(self, name) is buffer and buffer._version == version
+                    for name, buffer, version in zip(self._names, self._buffers, self._versions))
+                and all(buffer._version == version for buffer, version in self._derived.values()))
 
     @property
     @torch.no_grad()
@@ -124,6 +129,8 @@ class DeviceCameraSurface:
 
 
 class DeviceCameraDispatch:
+    """Describe the face/tile patches and pixel counts for one visibility frame."""
+
     @torch.no_grad()
     def __init__(self,surface):
         self.surface = surface

@@ -1,0 +1,28 @@
+{
+  "scope": "Existing frozen HKS checkpoint under new shader; no optimizer updates or resumed training",
+  "intentional_changed_sources": [
+    "hktex_splatting/rendering/reference_mesh.py",
+    "hktex_splatting/rendering/splat_autograd.py",
+    "hktex_splatting/training/surface_adapter.py",
+    "hktex_splatting/training/surface_profile.py",
+    "hktex_splatting/triton/splat_reconstruction.py",
+    "splatting_script/experiments/train_surface.py"
+  ],
+  "gpu_operator_checks_passed": true,
+  "strict_native_equivalence": false,
+  "views": {
+    "heldout_left": {
+      "mse": 0.00099020020570606,
+      "prior_mse": 0.0009901999728754163,
+      "matches_saved_evaluation": true
+    },
+    "heldout_right": {
+      "mse": 0.0014262610347941518,
+      "prior_mse": 0.0014262605691328645,
+      "matches_saved_evaluation": true
+    }
+  },
+  "status": "PASSED",
+  "parameters_unchanged": true,
+  "sources_unchanged": true
+}

@@ -168,6 +168,7 @@ class TriangleTileWork:
     count: torch.Tensor
     entries: torch.Tensor
     pixel_offsets: torch.Tensor
+    direct_spectral: bool = False
 
     @property
     def kernels(self): return self.support.kernels
@@ -187,7 +188,8 @@ class TriangleTileWork:
 
 
 @torch.no_grad()
-def triangle_tile_work(support, geometry, surface, backend='torch', patch_tiles=None):
+def triangle_tile_work(support, geometry, surface, backend='torch', patch_tiles=None,
+                       *, direct_spectral=False):
     """Group kernel-triangle support incidences by (kernel,tile), not face patches.
 
     Only the fixed geometry layout is reused. No benchmark reference renderer
@@ -200,6 +202,12 @@ def triangle_tile_work(support, geometry, surface, backend='torch', patch_tiles=
     torch._assert_async(((k >= 0) & (k < support.source_count)).all(), 'Invalid support kernel ID')
     torch._assert_async(((f[1:] > f[:-1]) | ((f[1:] == f[:-1]) & (k[1:] > k[:-1]))).all(),
                         'Duplicate or unordered kernel/triangle support')
+    if direct_spectral:
+        counts = support.counts[surface.face_ids]
+        offsets = torch.cat((counts.new_zeros(1), counts.cumsum(0)))
+        empty = k.new_empty(0)
+        return TriangleTileWork(support, surface, empty, empty.reshape(0, 2),
+                                k.new_zeros(()), empty, offsets, True)
     # CSR already has ascending faces. One stable kernel/tile key sort is
     # sufficient; sorting kernels first would add redundant per-step work.
     if patch_tiles is None:
@@ -294,13 +302,14 @@ def _hybrid_eager(field, heat, metric, work, inner):
 
 
 class _HybridSplat(_Splat):
-    """Own kernel-driven forward, the unchanged shared spectral backward operator."""
+    """Run kernel-driven splatting and the fused spectral adjoint."""
     @staticmethod
     def forward(ctx, h, gram, c, b, ep, sh, scene, inner_k, sig, eps, power, runtime):
         from hktex_splatting.triton.heat_kernel_splatting import hybrid_forward
         rgb, se, sw = hybrid_forward(h, gram, c, b, ep, sh, scene, inner_k, sig, eps)
         ctx.save_for_backward(h, gram, c, b, ep, sh, se, sw, scene.kernels, scene.bary, scene.face_ids)
         ctx.recipe, ctx.runtime_counts = (sig, eps, power), True
+        ctx.fused_backward = True
         return rgb
 
 
@@ -315,7 +324,7 @@ class DirectTileRenderer:
     """Main triangle-supported, tile-based Heat-Kernel Splatting API.
 
     Triangle support and coefficients are refreshed every call, then grouped
-    by kernel/tile for emission. The shared backward is inherited unchanged.
+    by kernel/tile for emission. Backward fuses the selected contribution adjoints.
     oracle/full_reference are bounded correctness diagnostics, not backends.
     The compatibility value selection='hybrid' selects this HKS implementation.
     Gaussian attenuation here weights intrinsic distances; the primitives are
@@ -481,8 +490,13 @@ class DirectTileRenderer:
         if debugger is not None:
             debugger.check(None, support, stage='after_coefficients')
         projection_stats = dict(cutoff=0., extra_dynamic_d2h_bytes=0)
-        with scope(self.profile, 'kernel_triangle_tile_queue'):
-            work = triangle_tile_work(support, self.hybrid_geometry, g, backend, self.hybrid_patch_tiles)
+        direct_spectral = (backend == 'triton' and pixel_candidates is not None
+                           and pixel_candidates.shape[1] <= 128)
+        setup_stage = 'spectral_pixel_tile_setup' if direct_spectral else 'kernel_triangle_tile_queue'
+        with scope(self.profile, setup_stage):
+            work = triangle_tile_work(
+                support, self.hybrid_geometry, g, backend, self.hybrid_patch_tiles,
+                direct_spectral=direct_spectral)
             work.profile = self.profile
             work.capture_response = trace
             work.pixel_candidates = pixel_candidates
@@ -541,7 +555,8 @@ class DirectTileRenderer:
             pixel_contributions=support.fragments, emitted_pixel_contributions=int((work.record_entries >= 0).sum()),
             selection_backend=stats['backend'],
             tile_candidates_used_for_selection=True, faiss_index_rebuilt=False,
-            kernel_triangle_support_constructed=True, dispatch='kernel_triangle_tile_queue',
+            kernel_triangle_support_constructed=True,
+            dispatch='spectral_pixel_tile' if work.direct_spectral else 'kernel_triangle_tile_queue',
             footprint_cutoff=0., queue_count=work.count,
             queue_capacity=len(work.keys), contribution_capacity=support.fragments,
             backward_records=len(g.pixels)*32,
