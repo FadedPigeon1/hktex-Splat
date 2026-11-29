@@ -525,7 +525,7 @@ class DirectTileRenderer:
                 if len(support.kernels):
                     top = torch.where((work.selected_entries >= 0) & (work.selected_entries < len(support.kernels)),
                         support.kernels[work.selected_entries.clamp(0, len(support.kernels)-1).long()].long(), -1)
-                tape = dict(top=top, weights=work.selected_weights)
+                tape = dict(top=top, weights=work.selected_weights, support_kernels=support.kernels)
                 return image, tape
         if not trace:
             return image

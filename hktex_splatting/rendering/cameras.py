@@ -30,5 +30,5 @@ def cameras(path=None, *, resolution=500):
         cos_theta, sin_theta = np.cos(theta), np.sin(theta)
         rotation = np.array([[cos_theta, 0, sin_theta], [0, 1, 0], [-sin_theta, 0, cos_theta]])
         heldout["position"] = (rotation @ displacement + target).tolist()
-        views[name] = heldout
+        views[name] = _camera_from_record(heldout, name, resolution)
     return views
