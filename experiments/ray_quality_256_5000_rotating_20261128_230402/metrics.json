@@ -1,0 +1,2079 @@
+{
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "protocol": {
+    "config": "/scratch/user/franciscotorres2124/research/hktex/configs/multiview_hktex_knn_ray_small.yaml",
+    "renderer_config": "/scratch/user/franciscotorres2124/research/hktex/configs/render_ray.yaml",
+    "mesh": "/scratch/user/franciscotorres2124/research/hktex/data/converse/prepared/converse__free.glb",
+    "cameras": "/scratch/user/franciscotorres2124/research/hktex/data/converse/cameras.json",
+    "resolution": 256,
+    "kernels": 1000,
+    "iterations": 5000,
+    "batch_rays": 128,
+    "eval_every": 500,
+    "eval_batch_rays": 256,
+    "profile_start": 0,
+    "profile_steps": 0,
+    "target_spp": 32,
+    "target_psnr": 20.0,
+    "timing_only": false,
+    "independent_density": true,
+    "boundary_stop": true,
+    "near": 0.01,
+    "seed": 0,
+    "output": "experiments/ray_quality_256_5000_rotating_20261128_230402",
+    "execute": true
+  },
+  "setup_seconds": 73.65607353002997,
+  "hks_setup_seconds": 14.732782483042683,
+  "native_training_spp": 8,
+  "learning_rate_schedule": [
+    {
+      "optimizer": "Adam",
+      "scheduler": "StepLR",
+      "parameter": "step_size",
+      "original_epochs": 15,
+      "benchmark_updates": 1250
+    },
+    {
+      "optimizer": "GeodesicOpt",
+      "scheduler": "CosineAnnealingLR",
+      "parameter": "T_max",
+      "original_epochs": 60,
+      "benchmark_updates": 5000
+    }
+  ],
+  "initial_state_sha256": "3217c8c7d524dc04e9f216e85521cf76c48e70b3eb6c96c6b5af9328e8a6a53f",
+  "shared_targets_sha256": "31d5488ecb315c71947f01d6dcae847a56f011e4500a3289ff789c0d4e8d31d0",
+  "frames": [
+    {
+      "view": "top",
+      "pixels": 11331,
+      "raster_only": 2,
+      "aligned_pixels": 10622,
+      "excluded_from_quality": 709,
+      "matching_faces": 10622,
+      "matching_positions": 10693,
+      "max_hit_position_difference": 1.3113021850585938e-06,
+      "max_projection_error": 0.008456826210021973,
+      "sampled_pixels": 10622,
+      "pool_pixels": 10622
+    },
+    {
+      "view": "side",
+      "pixels": 14849,
+      "raster_only": 2,
+      "aligned_pixels": 14241,
+      "excluded_from_quality": 608,
+      "matching_faces": 14241,
+      "matching_positions": 14307,
+      "max_hit_position_difference": 1.7136335372924805e-06,
+      "max_projection_error": 0.005580216646194458,
+      "sampled_pixels": 14241,
+      "pool_pixels": 14241
+    },
+    {
+      "view": "three_quarter",
+      "pixels": 9124,
+      "raster_only": 5,
+      "aligned_pixels": 8569,
+      "excluded_from_quality": 555,
+      "matching_faces": 8569,
+      "matching_positions": 8619,
+      "max_hit_position_difference": 2.205371856689453e-06,
+      "max_projection_error": 0.010922908782958984,
+      "sampled_pixels": 8569,
+      "pool_pixels": 8569
+    },
+    {
+      "view": "logo_closeup",
+      "pixels": 60975,
+      "raster_only": 1,
+      "aligned_pixels": 60429,
+      "excluded_from_quality": 546,
+      "matching_faces": 60429,
+      "matching_positions": 60679,
+      "max_hit_position_difference": 1.0579824447631836e-06,
+      "max_projection_error": 0.002685040235519409,
+      "sampled_pixels": 60429,
+      "pool_pixels": 60429
+    },
+    {
+      "view": "heldout_left",
+      "pixels": 14418,
+      "raster_only": 5,
+      "aligned_pixels": 13867,
+      "excluded_from_quality": 551,
+      "matching_faces": 13867,
+      "matching_positions": 13955,
+      "max_hit_position_difference": 3.7476420402526855e-06,
+      "max_projection_error": 0.006721556186676025,
+      "sampled_pixels": 13867
+    },
+    {
+      "view": "heldout_right",
+      "pixels": 7478,
+      "raster_only": 4,
+      "aligned_pixels": 6952,
+      "excluded_from_quality": 526,
+      "matching_faces": 6952,
+      "matching_positions": 6997,
+      "max_hit_position_difference": 8.702278137207031e-06,
+      "max_projection_error": 0.004134416580200195,
+      "sampled_pixels": 6952
+    }
+  ],
+  "methods": {
+    "Original Mitsuba HKTex": [
+      {
+        "update": 0,
+        "training_seconds": 0.12512766098370776,
+        "evaluation_seconds": 28.997023894044105,
+        "psnr_db": 6.821249745477741,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 7.382751946887229,
+            "pixels": 13867,
+            "forward_seconds": 22.679994053964037
+          },
+          "heldout_right": {
+            "psnr_db": 5.8803223677560466,
+            "pixels": 6952,
+            "forward_seconds": 6.31665689102374
+          }
+        },
+        "learning_rates": [
+          [
+            0.0001067453761784297,
+            0.03658015956011073,
+            0.03325399890195156,
+            0.001705226713736722,
+            0.0012038097324277243,
+            0.0013574248979229993
+          ],
+          [
+            0.06296966780159097
+          ]
+        ]
+      },
+      {
+        "update": 500,
+        "training_seconds": 257.1692870219704,
+        "evaluation_seconds": 51.38553164404584,
+        "psnr_db": 14.143736429446072,
+        "kernels": 1295,
+        "density_events": [
+          {
+            "update": 308,
+            "before": 1000,
+            "after": 1295
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 14.881154721051654,
+            "pixels": 13867,
+            "forward_seconds": 14.79593925899826
+          },
+          "heldout_right": {
+            "psnr_db": 12.966065427775996,
+            "pixels": 6952,
+            "forward_seconds": 7.5921472199843265
+          }
+        },
+        "learning_rates": [
+          [
+            0.0001067453761784297,
+            0.03658015956011073,
+            0.03325399890195156,
+            0.001705226713736722,
+            0.0012038097324277243,
+            0.0013574248979229993
+          ],
+          [
+            0.06142869279379163
+          ]
+        ]
+      },
+      {
+        "update": 1000,
+        "training_seconds": 547.9455763109727,
+        "evaluation_seconds": 74.69366337003885,
+        "psnr_db": 14.10045319811619,
+        "kernels": 2390,
+        "density_events": [
+          {
+            "update": 308,
+            "before": 1000,
+            "after": 1295
+          },
+          {
+            "update": 615,
+            "before": 1295,
+            "after": 1813
+          },
+          {
+            "update": 922,
+            "before": 1813,
+            "after": 2390
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 14.682771996261561,
+            "pixels": 13867,
+            "forward_seconds": 15.466403417987749
+          },
+          "heldout_right": {
+            "psnr_db": 13.130315402537459,
+            "pixels": 6952,
+            "forward_seconds": 7.798397145001218
+          }
+        },
+        "learning_rates": [
+          [
+            0.0001067453761784297,
+            0.03658015956011073,
+            0.03325399890195156,
+            0.001705226713736722,
+            0.0012038097324277243,
+            0.0013574248979229993
+          ],
+          [
+            0.0569566091407616
+          ]
+        ]
+      },
+      {
+        "update": 1500,
+        "training_seconds": 827.2189076719806,
+        "evaluation_seconds": 97.90201797202462,
+        "psnr_db": 16.028528325088093,
+        "kernels": 2845,
+        "density_events": [
+          {
+            "update": 308,
+            "before": 1000,
+            "after": 1295
+          },
+          {
+            "update": 615,
+            "before": 1295,
+            "after": 1813
+          },
+          {
+            "update": 922,
+            "before": 1813,
+            "after": 2390
+          },
+          {
+            "update": 1229,
+            "before": 2390,
+            "after": 2845
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 16.835845117823535,
+            "pixels": 13867,
+            "forward_seconds": 15.380906097008847
+          },
+          "heldout_right": {
+            "psnr_db": 14.762766742444564,
+            "pixels": 6952,
+            "forward_seconds": 7.801707383012399
+          }
+        },
+        "learning_rates": [
+          [
+            5.337268808921485e-05,
+            0.018290079780055365,
+            0.01662699945097578,
+            0.000852613356868361,
+            0.0006019048662138621,
+            0.0006787124489614996
+          ],
+          [
+            0.04999117554929841
+          ]
+        ]
+      },
+      {
+        "update": 2000,
+        "training_seconds": 1104.2136839169543,
+        "evaluation_seconds": 121.43234648206271,
+        "psnr_db": 16.73014467596203,
+        "kernels": 2923,
+        "density_events": [
+          {
+            "update": 308,
+            "before": 1000,
+            "after": 1295
+          },
+          {
+            "update": 615,
+            "before": 1295,
+            "after": 1813
+          },
+          {
+            "update": 922,
+            "before": 1813,
+            "after": 2390
+          },
+          {
+            "update": 1229,
+            "before": 2390,
+            "after": 2845
+          },
+          {
+            "update": 1536,
+            "before": 2845,
+            "after": 3106
+          },
+          {
+            "update": 1843,
+            "before": 3106,
+            "after": 3282
+          },
+          {
+            "update": 1921,
+            "before": 3282,
+            "after": 2923
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 17.670953177086467,
+            "pixels": 13867,
+            "forward_seconds": 15.544629429001361
+          },
+          "heldout_right": {
+            "psnr_db": 15.30466600346356,
+            "pixels": 6952,
+            "forward_seconds": 7.966518532950431
+          }
+        },
+        "learning_rates": [
+          [
+            5.337268808921485e-05,
+            0.018290079780055365,
+            0.01662699945097578,
+            0.000852613356868361,
+            0.0006019048662138621,
+            0.0006787124489614996
+          ],
+          [
+            0.041214217190363896
+          ]
+        ]
+      },
+      {
+        "update": 2500,
+        "training_seconds": 1379.407038225967,
+        "evaluation_seconds": 144.6085462680203,
+        "psnr_db": 17.137649795687153,
+        "kernels": 3099,
+        "density_events": [
+          {
+            "update": 308,
+            "before": 1000,
+            "after": 1295
+          },
+          {
+            "update": 615,
+            "before": 1295,
+            "after": 1813
+          },
+          {
+            "update": 922,
+            "before": 1813,
+            "after": 2390
+          },
+          {
+            "update": 1229,
+            "before": 2390,
+            "after": 2845
+          },
+          {
+            "update": 1536,
+            "before": 2845,
+            "after": 3106
+          },
+          {
+            "update": 1843,
+            "before": 3106,
+            "after": 3282
+          },
+          {
+            "update": 1921,
+            "before": 3282,
+            "after": 2923
+          },
+          {
+            "update": 2150,
+            "before": 2923,
+            "after": 3023
+          },
+          {
+            "update": 2457,
+            "before": 3023,
+            "after": 3099
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 18.06657844848717,
+            "pixels": 13867,
+            "forward_seconds": 15.385498085990548
+          },
+          "heldout_right": {
+            "psnr_db": 15.725953941050555,
+            "pixels": 6952,
+            "forward_seconds": 7.786712931992952
+          }
+        },
+        "learning_rates": [
+          [
+            2.6686344044607424e-05,
+            0.009145039890027682,
+            0.00831349972548789,
+            0.0004263066784341805,
+            0.00030095243310693107,
+            0.0003393562244807498
+          ],
+          [
+            0.03148488390079534
+          ]
+        ]
+      },
+      {
+        "update": 3000,
+        "training_seconds": 1653.313869931968,
+        "evaluation_seconds": 167.93829482304864,
+        "psnr_db": 17.936594681992823,
+        "kernels": 3099,
+        "density_events": [
+          {
+            "update": 308,
+            "before": 1000,
+            "after": 1295
+          },
+          {
+            "update": 615,
+            "before": 1295,
+            "after": 1813
+          },
+          {
+            "update": 922,
+            "before": 1813,
+            "after": 2390
+          },
+          {
+            "update": 1229,
+            "before": 2390,
+            "after": 2845
+          },
+          {
+            "update": 1536,
+            "before": 2845,
+            "after": 3106
+          },
+          {
+            "update": 1843,
+            "before": 3106,
+            "after": 3282
+          },
+          {
+            "update": 1921,
+            "before": 3282,
+            "after": 2923
+          },
+          {
+            "update": 2150,
+            "before": 2923,
+            "after": 3023
+          },
+          {
+            "update": 2457,
+            "before": 3023,
+            "after": 3099
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 18.81025253130038,
+            "pixels": 13867,
+            "forward_seconds": 15.547563088010065
+          },
+          "heldout_right": {
+            "psnr_db": 16.59011106195663,
+            "pixels": 6952,
+            "forward_seconds": 7.744211306038778
+          }
+        },
+        "learning_rates": [
+          [
+            2.6686344044607424e-05,
+            0.009145039890027682,
+            0.00831349972548789,
+            0.0004263066784341805,
+            0.00030095243310693107,
+            0.0003393562244807498
+          ],
+          [
+            0.02175555061122682
+          ]
+        ]
+      },
+      {
+        "update": 3500,
+        "training_seconds": 1927.0688444649568,
+        "evaluation_seconds": 191.82970164803555,
+        "psnr_db": 18.195946968201003,
+        "kernels": 3099,
+        "density_events": [
+          {
+            "update": 308,
+            "before": 1000,
+            "after": 1295
+          },
+          {
+            "update": 615,
+            "before": 1295,
+            "after": 1813
+          },
+          {
+            "update": 922,
+            "before": 1813,
+            "after": 2390
+          },
+          {
+            "update": 1229,
+            "before": 2390,
+            "after": 2845
+          },
+          {
+            "update": 1536,
+            "before": 2845,
+            "after": 3106
+          },
+          {
+            "update": 1843,
+            "before": 3106,
+            "after": 3282
+          },
+          {
+            "update": 1921,
+            "before": 3282,
+            "after": 2923
+          },
+          {
+            "update": 2150,
+            "before": 2923,
+            "after": 3023
+          },
+          {
+            "update": 2457,
+            "before": 3023,
+            "after": 3099
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 19.038580724896683,
+            "pixels": 13867,
+            "forward_seconds": 15.555511930957437
+          },
+          "heldout_right": {
+            "psnr_db": 16.886872592968775,
+            "pixels": 6952,
+            "forward_seconds": 8.21511507598916
+          }
+        },
+        "learning_rates": [
+          [
+            2.6686344044607424e-05,
+            0.009145039890027682,
+            0.00831349972548789,
+            0.0004263066784341805,
+            0.00030095243310693107,
+            0.0003393562244807498
+          ],
+          [
+            0.012978592252292354
+          ]
+        ]
+      },
+      {
+        "update": 4000,
+        "training_seconds": 2201.0909490749473,
+        "evaluation_seconds": 214.9540492160595,
+        "psnr_db": 18.561264339550256,
+        "kernels": 3099,
+        "density_events": [
+          {
+            "update": 308,
+            "before": 1000,
+            "after": 1295
+          },
+          {
+            "update": 615,
+            "before": 1295,
+            "after": 1813
+          },
+          {
+            "update": 922,
+            "before": 1813,
+            "after": 2390
+          },
+          {
+            "update": 1229,
+            "before": 2390,
+            "after": 2845
+          },
+          {
+            "update": 1536,
+            "before": 2845,
+            "after": 3106
+          },
+          {
+            "update": 1843,
+            "before": 3106,
+            "after": 3282
+          },
+          {
+            "update": 1921,
+            "before": 3282,
+            "after": 2923
+          },
+          {
+            "update": 2150,
+            "before": 2923,
+            "after": 3023
+          },
+          {
+            "update": 2457,
+            "before": 3023,
+            "after": 3099
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 19.486054921986153,
+            "pixels": 13867,
+            "forward_seconds": 15.383687901019584
+          },
+          "heldout_right": {
+            "psnr_db": 17.15438858521122,
+            "pixels": 6952,
+            "forward_seconds": 7.7366470140405
+          }
+        },
+        "learning_rates": [
+          [
+            1.3343172022303712e-05,
+            0.004572519945013841,
+            0.004156749862743945,
+            0.00021315333921709026,
+            0.00015047621655346554,
+            0.0001696781122403749
+          ],
+          [
+            0.006013158660829161
+          ]
+        ]
+      },
+      {
+        "update": 4500,
+        "training_seconds": 2475.8610646569286,
+        "evaluation_seconds": 238.7691024011001,
+        "psnr_db": 18.69689530163396,
+        "kernels": 3099,
+        "density_events": [
+          {
+            "update": 308,
+            "before": 1000,
+            "after": 1295
+          },
+          {
+            "update": 615,
+            "before": 1295,
+            "after": 1813
+          },
+          {
+            "update": 922,
+            "before": 1813,
+            "after": 2390
+          },
+          {
+            "update": 1229,
+            "before": 2390,
+            "after": 2845
+          },
+          {
+            "update": 1536,
+            "before": 2845,
+            "after": 3106
+          },
+          {
+            "update": 1843,
+            "before": 3106,
+            "after": 3282
+          },
+          {
+            "update": 1921,
+            "before": 3282,
+            "after": 2923
+          },
+          {
+            "update": 2150,
+            "before": 2923,
+            "after": 3023
+          },
+          {
+            "update": 2457,
+            "before": 3023,
+            "after": 3099
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 19.61544455179532,
+            "pixels": 13867,
+            "forward_seconds": 15.824037711019628
+          },
+          "heldout_right": {
+            "psnr_db": 17.297308412499866,
+            "pixels": 6952,
+            "forward_seconds": 7.940757073985878
+          }
+        },
+        "learning_rates": [
+          [
+            1.3343172022303712e-05,
+            0.004572519945013841,
+            0.004156749862743945,
+            0.00021315333921709026,
+            0.00015047621655346554,
+            0.0001696781122403749
+          ],
+          [
+            0.001541075007799188
+          ]
+        ]
+      },
+      {
+        "update": 5000,
+        "training_seconds": 2754.0889108919073,
+        "evaluation_seconds": 262.94134798512096,
+        "psnr_db": 18.733129860982455,
+        "kernels": 3099,
+        "density_events": [
+          {
+            "update": 308,
+            "before": 1000,
+            "after": 1295
+          },
+          {
+            "update": 615,
+            "before": 1295,
+            "after": 1813
+          },
+          {
+            "update": 922,
+            "before": 1813,
+            "after": 2390
+          },
+          {
+            "update": 1229,
+            "before": 2390,
+            "after": 2845
+          },
+          {
+            "update": 1536,
+            "before": 2845,
+            "after": 3106
+          },
+          {
+            "update": 1843,
+            "before": 3106,
+            "after": 3282
+          },
+          {
+            "update": 1921,
+            "before": 3282,
+            "after": 2923
+          },
+          {
+            "update": 2150,
+            "before": 2923,
+            "after": 3023
+          },
+          {
+            "update": 2457,
+            "before": 3023,
+            "after": 3099
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 19.678665840634004,
+            "pixels": 13867,
+            "forward_seconds": 15.764669567986857
+          },
+          "heldout_right": {
+            "psnr_db": 17.30218903234274,
+            "pixels": 6952,
+            "forward_seconds": 7.8863691670121625
+          }
+        },
+        "learning_rates": [
+          [
+            6.671586011151856e-06,
+            0.0022862599725069206,
+            0.0020783749313719726,
+            0.00010657666960854513,
+            7.523810827673277e-05,
+            8.483905612018745e-05
+          ],
+          [
+            1e-07
+          ]
+        ],
+        "torch_peak_memory": {
+          "allocated_bytes": 3842335232,
+          "reserved_bytes": 3978297344
+        }
+      }
+    ],
+    "Lit HKS": [
+      {
+        "update": 0,
+        "training_seconds": 3.483501495793462e-05,
+        "evaluation_seconds": 41.0707502309815,
+        "psnr_db": 5.618669877000877,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 6.276208775870997,
+            "pixels": 13867,
+            "forward_seconds": 41.05992850800976
+          },
+          "heldout_right": {
+            "psnr_db": 4.545717536456971,
+            "pixels": 6952,
+            "forward_seconds": 0.010157298005651683
+          }
+        },
+        "learning_rates": [
+          [
+            0.0001067453761784297,
+            0.03658015956011073,
+            0.03325399890195156,
+            0.001705226713736722,
+            0.0012038097324277243,
+            0.0013574248979229993
+          ],
+          [
+            0.06296966780159097
+          ]
+        ]
+      },
+      {
+        "update": 500,
+        "training_seconds": 5.622226561012212,
+        "evaluation_seconds": 41.105793563998304,
+        "psnr_db": 11.652161218562608,
+        "kernels": 1100,
+        "density_events": [
+          {
+            "step": 400,
+            "before": 1000,
+            "after": 1100,
+            "added": 100,
+            "removed": 0,
+            "update": 401
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 12.766188260170434,
+            "pixels": 13867,
+            "forward_seconds": 0.026770391035825014
+          },
+          "heldout_right": {
+            "psnr_db": 10.03456588681039,
+            "pixels": 6952,
+            "forward_seconds": 0.008090944029390812
+          }
+        },
+        "learning_rates": [
+          [
+            0.0001067453761784297,
+            0.03658015956011073,
+            0.03325399890195156,
+            0.001705226713736722,
+            0.0012038097324277243,
+            0.0013574248979229993
+          ],
+          [
+            0.06142869279379163
+          ]
+        ]
+      },
+      {
+        "update": 1000,
+        "training_seconds": 10.23988076497335,
+        "evaluation_seconds": 41.125795208034106,
+        "psnr_db": 12.487022309311019,
+        "kernels": 1283,
+        "density_events": [
+          {
+            "step": 400,
+            "before": 1000,
+            "after": 1100,
+            "added": 100,
+            "removed": 0,
+            "update": 401
+          },
+          {
+            "step": 600,
+            "before": 1100,
+            "after": 1188,
+            "added": 110,
+            "removed": 22,
+            "update": 601
+          },
+          {
+            "step": 800,
+            "before": 1188,
+            "after": 1283,
+            "added": 118,
+            "removed": 23,
+            "update": 801
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 13.828286466127981,
+            "pixels": 13867,
+            "forward_seconds": 0.011623328027781099
+          },
+          "heldout_right": {
+            "psnr_db": 10.640148593053546,
+            "pixels": 6952,
+            "forward_seconds": 0.008202188007999212
+          }
+        },
+        "learning_rates": [
+          [
+            0.0001067453761784297,
+            0.03658015956011073,
+            0.03325399890195156,
+            0.001705226713736722,
+            0.0012038097324277243,
+            0.0013574248979229993
+          ],
+          [
+            0.0569566091407616
+          ]
+        ]
+      },
+      {
+        "update": 1500,
+        "training_seconds": 14.872026919969358,
+        "evaluation_seconds": 41.14654669503216,
+        "psnr_db": 12.75995314385848,
+        "kernels": 1617,
+        "density_events": [
+          {
+            "step": 400,
+            "before": 1000,
+            "after": 1100,
+            "added": 100,
+            "removed": 0,
+            "update": 401
+          },
+          {
+            "step": 600,
+            "before": 1100,
+            "after": 1188,
+            "added": 110,
+            "removed": 22,
+            "update": 601
+          },
+          {
+            "step": 800,
+            "before": 1188,
+            "after": 1283,
+            "added": 118,
+            "removed": 23,
+            "update": 801
+          },
+          {
+            "step": 1000,
+            "before": 1283,
+            "after": 1386,
+            "added": 128,
+            "removed": 25,
+            "update": 1001
+          },
+          {
+            "step": 1200,
+            "before": 1386,
+            "after": 1497,
+            "added": 138,
+            "removed": 27,
+            "update": 1201
+          },
+          {
+            "step": 1400,
+            "before": 1497,
+            "after": 1617,
+            "added": 149,
+            "removed": 29,
+            "update": 1401
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 14.239852468424267,
+            "pixels": 13867,
+            "forward_seconds": 0.012050514982547611
+          },
+          "heldout_right": {
+            "psnr_db": 10.784382458490093,
+            "pixels": 6952,
+            "forward_seconds": 0.008521237003151327
+          }
+        },
+        "learning_rates": [
+          [
+            5.337268808921485e-05,
+            0.018290079780055365,
+            0.01662699945097578,
+            0.000852613356868361,
+            0.0006019048662138621,
+            0.0006787124489614996
+          ],
+          [
+            0.04999117554929841
+          ]
+        ]
+      },
+      {
+        "update": 2000,
+        "training_seconds": 19.485828530974686,
+        "evaluation_seconds": 41.16727803699905,
+        "psnr_db": 12.84644028800278,
+        "kernels": 1886,
+        "density_events": [
+          {
+            "step": 400,
+            "before": 1000,
+            "after": 1100,
+            "added": 100,
+            "removed": 0,
+            "update": 401
+          },
+          {
+            "step": 600,
+            "before": 1100,
+            "after": 1188,
+            "added": 110,
+            "removed": 22,
+            "update": 601
+          },
+          {
+            "step": 800,
+            "before": 1188,
+            "after": 1283,
+            "added": 118,
+            "removed": 23,
+            "update": 801
+          },
+          {
+            "step": 1000,
+            "before": 1283,
+            "after": 1386,
+            "added": 128,
+            "removed": 25,
+            "update": 1001
+          },
+          {
+            "step": 1200,
+            "before": 1386,
+            "after": 1497,
+            "added": 138,
+            "removed": 27,
+            "update": 1201
+          },
+          {
+            "step": 1400,
+            "before": 1497,
+            "after": 1617,
+            "added": 149,
+            "removed": 29,
+            "update": 1401
+          },
+          {
+            "step": 1600,
+            "before": 1617,
+            "after": 1746,
+            "added": 161,
+            "removed": 32,
+            "update": 1601
+          },
+          {
+            "step": 1800,
+            "before": 1746,
+            "after": 1886,
+            "added": 174,
+            "removed": 34,
+            "update": 1801
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 14.38691207420238,
+            "pixels": 13867,
+            "forward_seconds": 0.01219755201600492
+          },
+          "heldout_right": {
+            "psnr_db": 10.817057188881842,
+            "pixels": 6952,
+            "forward_seconds": 0.008352361037395895
+          }
+        },
+        "learning_rates": [
+          [
+            5.337268808921485e-05,
+            0.018290079780055365,
+            0.01662699945097578,
+            0.000852613356868361,
+            0.0006019048662138621,
+            0.0006787124489614996
+          ],
+          [
+            0.041214217190363896
+          ]
+        ]
+      },
+      {
+        "update": 2500,
+        "training_seconds": 24.101587765966542,
+        "evaluation_seconds": 41.189374860026874,
+        "psnr_db": 12.998639184815639,
+        "kernels": 2383,
+        "density_events": [
+          {
+            "step": 400,
+            "before": 1000,
+            "after": 1100,
+            "added": 100,
+            "removed": 0,
+            "update": 401
+          },
+          {
+            "step": 600,
+            "before": 1100,
+            "after": 1188,
+            "added": 110,
+            "removed": 22,
+            "update": 601
+          },
+          {
+            "step": 800,
+            "before": 1188,
+            "after": 1283,
+            "added": 118,
+            "removed": 23,
+            "update": 801
+          },
+          {
+            "step": 1000,
+            "before": 1283,
+            "after": 1386,
+            "added": 128,
+            "removed": 25,
+            "update": 1001
+          },
+          {
+            "step": 1200,
+            "before": 1386,
+            "after": 1497,
+            "added": 138,
+            "removed": 27,
+            "update": 1201
+          },
+          {
+            "step": 1400,
+            "before": 1497,
+            "after": 1617,
+            "added": 149,
+            "removed": 29,
+            "update": 1401
+          },
+          {
+            "step": 1600,
+            "before": 1617,
+            "after": 1746,
+            "added": 161,
+            "removed": 32,
+            "update": 1601
+          },
+          {
+            "step": 1800,
+            "before": 1746,
+            "after": 1886,
+            "added": 174,
+            "removed": 34,
+            "update": 1801
+          },
+          {
+            "step": 2000,
+            "before": 1886,
+            "after": 2037,
+            "added": 188,
+            "removed": 37,
+            "update": 2001
+          },
+          {
+            "step": 2200,
+            "before": 2037,
+            "after": 2207,
+            "added": 203,
+            "removed": 33,
+            "update": 2201
+          },
+          {
+            "step": 2400,
+            "before": 2207,
+            "after": 2383,
+            "added": 220,
+            "removed": 44,
+            "update": 2401
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 14.620973235233276,
+            "pixels": 13867,
+            "forward_seconds": 0.012975920049939305
+          },
+          "heldout_right": {
+            "psnr_db": 10.898729440157542,
+            "pixels": 6952,
+            "forward_seconds": 0.008942174026742578
+          }
+        },
+        "learning_rates": [
+          [
+            2.6686344044607424e-05,
+            0.009145039890027682,
+            0.00831349972548789,
+            0.0004263066784341805,
+            0.00030095243310693107,
+            0.0003393562244807498
+          ],
+          [
+            0.03148488390079534
+          ]
+        ]
+      },
+      {
+        "update": 3000,
+        "training_seconds": 28.703738740936387,
+        "evaluation_seconds": 41.21227717807051,
+        "psnr_db": 13.14814102464621,
+        "kernels": 2835,
+        "density_events": [
+          {
+            "step": 400,
+            "before": 1000,
+            "after": 1100,
+            "added": 100,
+            "removed": 0,
+            "update": 401
+          },
+          {
+            "step": 600,
+            "before": 1100,
+            "after": 1188,
+            "added": 110,
+            "removed": 22,
+            "update": 601
+          },
+          {
+            "step": 800,
+            "before": 1188,
+            "after": 1283,
+            "added": 118,
+            "removed": 23,
+            "update": 801
+          },
+          {
+            "step": 1000,
+            "before": 1283,
+            "after": 1386,
+            "added": 128,
+            "removed": 25,
+            "update": 1001
+          },
+          {
+            "step": 1200,
+            "before": 1386,
+            "after": 1497,
+            "added": 138,
+            "removed": 27,
+            "update": 1201
+          },
+          {
+            "step": 1400,
+            "before": 1497,
+            "after": 1617,
+            "added": 149,
+            "removed": 29,
+            "update": 1401
+          },
+          {
+            "step": 1600,
+            "before": 1617,
+            "after": 1746,
+            "added": 161,
+            "removed": 32,
+            "update": 1601
+          },
+          {
+            "step": 1800,
+            "before": 1746,
+            "after": 1886,
+            "added": 174,
+            "removed": 34,
+            "update": 1801
+          },
+          {
+            "step": 2000,
+            "before": 1886,
+            "after": 2037,
+            "added": 188,
+            "removed": 37,
+            "update": 2001
+          },
+          {
+            "step": 2200,
+            "before": 2037,
+            "after": 2207,
+            "added": 203,
+            "removed": 33,
+            "update": 2201
+          },
+          {
+            "step": 2400,
+            "before": 2207,
+            "after": 2383,
+            "added": 220,
+            "removed": 44,
+            "update": 2401
+          },
+          {
+            "step": 2600,
+            "before": 2383,
+            "after": 2604,
+            "added": 238,
+            "removed": 17,
+            "update": 2601
+          },
+          {
+            "step": 2800,
+            "before": 2604,
+            "after": 2835,
+            "added": 260,
+            "removed": 29,
+            "update": 2801
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 14.845757880057281,
+            "pixels": 13867,
+            "forward_seconds": 0.013542188971769065
+          },
+          "heldout_right": {
+            "psnr_db": 10.98550559638311,
+            "pixels": 6952,
+            "forward_seconds": 0.009190844022668898
+          }
+        },
+        "learning_rates": [
+          [
+            2.6686344044607424e-05,
+            0.009145039890027682,
+            0.00831349972548789,
+            0.0004263066784341805,
+            0.00030095243310693107,
+            0.0003393562244807498
+          ],
+          [
+            0.02175555061122682
+          ]
+        ]
+      },
+      {
+        "update": 3500,
+        "training_seconds": 33.318584148946684,
+        "evaluation_seconds": 41.236209569033235,
+        "psnr_db": 13.229759934454922,
+        "kernels": 3728,
+        "density_events": [
+          {
+            "step": 400,
+            "before": 1000,
+            "after": 1100,
+            "added": 100,
+            "removed": 0,
+            "update": 401
+          },
+          {
+            "step": 600,
+            "before": 1100,
+            "after": 1188,
+            "added": 110,
+            "removed": 22,
+            "update": 601
+          },
+          {
+            "step": 800,
+            "before": 1188,
+            "after": 1283,
+            "added": 118,
+            "removed": 23,
+            "update": 801
+          },
+          {
+            "step": 1000,
+            "before": 1283,
+            "after": 1386,
+            "added": 128,
+            "removed": 25,
+            "update": 1001
+          },
+          {
+            "step": 1200,
+            "before": 1386,
+            "after": 1497,
+            "added": 138,
+            "removed": 27,
+            "update": 1201
+          },
+          {
+            "step": 1400,
+            "before": 1497,
+            "after": 1617,
+            "added": 149,
+            "removed": 29,
+            "update": 1401
+          },
+          {
+            "step": 1600,
+            "before": 1617,
+            "after": 1746,
+            "added": 161,
+            "removed": 32,
+            "update": 1601
+          },
+          {
+            "step": 1800,
+            "before": 1746,
+            "after": 1886,
+            "added": 174,
+            "removed": 34,
+            "update": 1801
+          },
+          {
+            "step": 2000,
+            "before": 1886,
+            "after": 2037,
+            "added": 188,
+            "removed": 37,
+            "update": 2001
+          },
+          {
+            "step": 2200,
+            "before": 2037,
+            "after": 2207,
+            "added": 203,
+            "removed": 33,
+            "update": 2201
+          },
+          {
+            "step": 2400,
+            "before": 2207,
+            "after": 2383,
+            "added": 220,
+            "removed": 44,
+            "update": 2401
+          },
+          {
+            "step": 2600,
+            "before": 2383,
+            "after": 2604,
+            "added": 238,
+            "removed": 17,
+            "update": 2601
+          },
+          {
+            "step": 2800,
+            "before": 2604,
+            "after": 2835,
+            "added": 260,
+            "removed": 29,
+            "update": 2801
+          },
+          {
+            "step": 3000,
+            "before": 2835,
+            "after": 3099,
+            "added": 283,
+            "removed": 19,
+            "update": 3001
+          },
+          {
+            "step": 3200,
+            "before": 3099,
+            "after": 3395,
+            "added": 309,
+            "removed": 13,
+            "update": 3201
+          },
+          {
+            "step": 3400,
+            "before": 3395,
+            "after": 3728,
+            "added": 339,
+            "removed": 6,
+            "update": 3401
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 14.936283024469896,
+            "pixels": 13867,
+            "forward_seconds": 0.014229246007744223
+          },
+          "heldout_right": {
+            "psnr_db": 11.05983443340634,
+            "pixels": 6952,
+            "forward_seconds": 0.00952810700982809
+          }
+        },
+        "learning_rates": [
+          [
+            2.6686344044607424e-05,
+            0.009145039890027682,
+            0.00831349972548789,
+            0.0004263066784341805,
+            0.00030095243310693107,
+            0.0003393562244807498
+          ],
+          [
+            0.012978592252292354
+          ]
+        ]
+      },
+      {
+        "update": 4000,
+        "training_seconds": 37.159267637936864,
+        "evaluation_seconds": 41.26086097303778,
+        "psnr_db": 13.327395261738232,
+        "kernels": 3728,
+        "density_events": [
+          {
+            "step": 400,
+            "before": 1000,
+            "after": 1100,
+            "added": 100,
+            "removed": 0,
+            "update": 401
+          },
+          {
+            "step": 600,
+            "before": 1100,
+            "after": 1188,
+            "added": 110,
+            "removed": 22,
+            "update": 601
+          },
+          {
+            "step": 800,
+            "before": 1188,
+            "after": 1283,
+            "added": 118,
+            "removed": 23,
+            "update": 801
+          },
+          {
+            "step": 1000,
+            "before": 1283,
+            "after": 1386,
+            "added": 128,
+            "removed": 25,
+            "update": 1001
+          },
+          {
+            "step": 1200,
+            "before": 1386,
+            "after": 1497,
+            "added": 138,
+            "removed": 27,
+            "update": 1201
+          },
+          {
+            "step": 1400,
+            "before": 1497,
+            "after": 1617,
+            "added": 149,
+            "removed": 29,
+            "update": 1401
+          },
+          {
+            "step": 1600,
+            "before": 1617,
+            "after": 1746,
+            "added": 161,
+            "removed": 32,
+            "update": 1601
+          },
+          {
+            "step": 1800,
+            "before": 1746,
+            "after": 1886,
+            "added": 174,
+            "removed": 34,
+            "update": 1801
+          },
+          {
+            "step": 2000,
+            "before": 1886,
+            "after": 2037,
+            "added": 188,
+            "removed": 37,
+            "update": 2001
+          },
+          {
+            "step": 2200,
+            "before": 2037,
+            "after": 2207,
+            "added": 203,
+            "removed": 33,
+            "update": 2201
+          },
+          {
+            "step": 2400,
+            "before": 2207,
+            "after": 2383,
+            "added": 220,
+            "removed": 44,
+            "update": 2401
+          },
+          {
+            "step": 2600,
+            "before": 2383,
+            "after": 2604,
+            "added": 238,
+            "removed": 17,
+            "update": 2601
+          },
+          {
+            "step": 2800,
+            "before": 2604,
+            "after": 2835,
+            "added": 260,
+            "removed": 29,
+            "update": 2801
+          },
+          {
+            "step": 3000,
+            "before": 2835,
+            "after": 3099,
+            "added": 283,
+            "removed": 19,
+            "update": 3001
+          },
+          {
+            "step": 3200,
+            "before": 3099,
+            "after": 3395,
+            "added": 309,
+            "removed": 13,
+            "update": 3201
+          },
+          {
+            "step": 3400,
+            "before": 3395,
+            "after": 3728,
+            "added": 339,
+            "removed": 6,
+            "update": 3401
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 15.05951379543838,
+            "pixels": 13867,
+            "forward_seconds": 0.014674952020868659
+          },
+          "heldout_right": {
+            "psnr_db": 11.136669394622746,
+            "pixels": 6952,
+            "forward_seconds": 0.009803435998037457
+          }
+        },
+        "learning_rates": [
+          [
+            1.3343172022303712e-05,
+            0.004572519945013841,
+            0.004156749862743945,
+            0.00021315333921709026,
+            0.00015047621655346554,
+            0.0001696781122403749
+          ],
+          [
+            0.006013158660829161
+          ]
+        ]
+      },
+      {
+        "update": 4500,
+        "training_seconds": 40.99541016796138,
+        "evaluation_seconds": 41.28601092705503,
+        "psnr_db": 13.38789122484906,
+        "kernels": 3728,
+        "density_events": [
+          {
+            "step": 400,
+            "before": 1000,
+            "after": 1100,
+            "added": 100,
+            "removed": 0,
+            "update": 401
+          },
+          {
+            "step": 600,
+            "before": 1100,
+            "after": 1188,
+            "added": 110,
+            "removed": 22,
+            "update": 601
+          },
+          {
+            "step": 800,
+            "before": 1188,
+            "after": 1283,
+            "added": 118,
+            "removed": 23,
+            "update": 801
+          },
+          {
+            "step": 1000,
+            "before": 1283,
+            "after": 1386,
+            "added": 128,
+            "removed": 25,
+            "update": 1001
+          },
+          {
+            "step": 1200,
+            "before": 1386,
+            "after": 1497,
+            "added": 138,
+            "removed": 27,
+            "update": 1201
+          },
+          {
+            "step": 1400,
+            "before": 1497,
+            "after": 1617,
+            "added": 149,
+            "removed": 29,
+            "update": 1401
+          },
+          {
+            "step": 1600,
+            "before": 1617,
+            "after": 1746,
+            "added": 161,
+            "removed": 32,
+            "update": 1601
+          },
+          {
+            "step": 1800,
+            "before": 1746,
+            "after": 1886,
+            "added": 174,
+            "removed": 34,
+            "update": 1801
+          },
+          {
+            "step": 2000,
+            "before": 1886,
+            "after": 2037,
+            "added": 188,
+            "removed": 37,
+            "update": 2001
+          },
+          {
+            "step": 2200,
+            "before": 2037,
+            "after": 2207,
+            "added": 203,
+            "removed": 33,
+            "update": 2201
+          },
+          {
+            "step": 2400,
+            "before": 2207,
+            "after": 2383,
+            "added": 220,
+            "removed": 44,
+            "update": 2401
+          },
+          {
+            "step": 2600,
+            "before": 2383,
+            "after": 2604,
+            "added": 238,
+            "removed": 17,
+            "update": 2601
+          },
+          {
+            "step": 2800,
+            "before": 2604,
+            "after": 2835,
+            "added": 260,
+            "removed": 29,
+            "update": 2801
+          },
+          {
+            "step": 3000,
+            "before": 2835,
+            "after": 3099,
+            "added": 283,
+            "removed": 19,
+            "update": 3001
+          },
+          {
+            "step": 3200,
+            "before": 3099,
+            "after": 3395,
+            "added": 309,
+            "removed": 13,
+            "update": 3201
+          },
+          {
+            "step": 3400,
+            "before": 3395,
+            "after": 3728,
+            "added": 339,
+            "removed": 6,
+            "update": 3401
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 15.128057363977765,
+            "pixels": 13867,
+            "forward_seconds": 0.014710007002577186
+          },
+          "heldout_right": {
+            "psnr_db": 11.190671123978706,
+            "pixels": 6952,
+            "forward_seconds": 0.010252201987896115
+          }
+        },
+        "learning_rates": [
+          [
+            1.3343172022303712e-05,
+            0.004572519945013841,
+            0.004156749862743945,
+            0.00021315333921709026,
+            0.00015047621655346554,
+            0.0001696781122403749
+          ],
+          [
+            0.001541075007799188
+          ]
+        ]
+      },
+      {
+        "update": 5000,
+        "training_seconds": 44.83857359591639,
+        "evaluation_seconds": 41.490025958104525,
+        "psnr_db": 13.400911718857,
+        "kernels": 3728,
+        "density_events": [
+          {
+            "step": 400,
+            "before": 1000,
+            "after": 1100,
+            "added": 100,
+            "removed": 0,
+            "update": 401
+          },
+          {
+            "step": 600,
+            "before": 1100,
+            "after": 1188,
+            "added": 110,
+            "removed": 22,
+            "update": 601
+          },
+          {
+            "step": 800,
+            "before": 1188,
+            "after": 1283,
+            "added": 118,
+            "removed": 23,
+            "update": 801
+          },
+          {
+            "step": 1000,
+            "before": 1283,
+            "after": 1386,
+            "added": 128,
+            "removed": 25,
+            "update": 1001
+          },
+          {
+            "step": 1200,
+            "before": 1386,
+            "after": 1497,
+            "added": 138,
+            "removed": 27,
+            "update": 1201
+          },
+          {
+            "step": 1400,
+            "before": 1497,
+            "after": 1617,
+            "added": 149,
+            "removed": 29,
+            "update": 1401
+          },
+          {
+            "step": 1600,
+            "before": 1617,
+            "after": 1746,
+            "added": 161,
+            "removed": 32,
+            "update": 1601
+          },
+          {
+            "step": 1800,
+            "before": 1746,
+            "after": 1886,
+            "added": 174,
+            "removed": 34,
+            "update": 1801
+          },
+          {
+            "step": 2000,
+            "before": 1886,
+            "after": 2037,
+            "added": 188,
+            "removed": 37,
+            "update": 2001
+          },
+          {
+            "step": 2200,
+            "before": 2037,
+            "after": 2207,
+            "added": 203,
+            "removed": 33,
+            "update": 2201
+          },
+          {
+            "step": 2400,
+            "before": 2207,
+            "after": 2383,
+            "added": 220,
+            "removed": 44,
+            "update": 2401
+          },
+          {
+            "step": 2600,
+            "before": 2383,
+            "after": 2604,
+            "added": 238,
+            "removed": 17,
+            "update": 2601
+          },
+          {
+            "step": 2800,
+            "before": 2604,
+            "after": 2835,
+            "added": 260,
+            "removed": 29,
+            "update": 2801
+          },
+          {
+            "step": 3000,
+            "before": 2835,
+            "after": 3099,
+            "added": 283,
+            "removed": 19,
+            "update": 3001
+          },
+          {
+            "step": 3200,
+            "before": 3099,
+            "after": 3395,
+            "added": 309,
+            "removed": 13,
+            "update": 3201
+          },
+          {
+            "step": 3400,
+            "before": 3395,
+            "after": 3728,
+            "added": 339,
+            "removed": 6,
+            "update": 3401
+          }
+        ],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 15.145222267954434,
+            "pixels": 13867,
+            "forward_seconds": 0.014686597976833582
+          },
+          "heldout_right": {
+            "psnr_db": 11.200355642702721,
+            "pixels": 6952,
+            "forward_seconds": 0.010322068992536515
+          }
+        },
+        "learning_rates": [
+          [
+            6.671586011151856e-06,
+            0.0022862599725069206,
+            0.0020783749313719726,
+            0.00010657666960854513,
+            7.523810827673277e-05,
+            8.483905612018745e-05
+          ],
+          [
+            1e-07
+          ]
+        ],
+        "torch_peak_memory": {
+          "allocated_bytes": 4428434432,
+          "reserved_bytes": 7985954816
+        }
+      }
+    ]
+  },
+  "profiles": {}
+}

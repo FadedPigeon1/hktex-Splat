@@ -289,6 +289,88 @@ spectral influences and hurt quality. There is no 4,096-source model limit: grap
 workspace retries/fallbacks and older tiled-selector paths preserve their safety
 checks. Configured record/byte budgets still bound feasible workloads.
 
+## Training against original Mitsuba HKTex
+
+The ray-training benchmark compares the original differentiable Mitsuba
+integrator and optimizer loop with the current GGX HKS renderer. Both methods
+train from the same initialization and the same fixed Mitsuba-rendered RGB
+targets. HKS rasterizes every camera view afresh. The benchmark evaluates
+object foreground only and reports time to the first measured held-out PSNR
+threshold, total synchronized update time, and final PSNR.
+
+```bash
+python -B -m splatting_script.benchmarks.compare_ray_training \
+  --resolution 64 --kernels 1000 --iterations 8 --eval-every 4 --execute
+```
+
+Prepare the Converse mesh and spectral archive first and run on a CUDA GPU
+with Mitsuba, Dr.Jit, Triton and nvdiffrast available. Omit `--execute` for a
+preview. Read `comparison.md` and `metrics.json` under the printed output
+directory. The comparison fixes the cameras and precomputes targets for both
+methods rather than using the original random-camera and online target
+sampling recipe. The Mitsuba ground plane is disabled for both target and
+native prediction scenes so the comparison uses the same object visibility.
+The quality comparison uses foreground pixels that pass the pixel-center
+projection, face-ID and first-hit position checks. It reports the mask coverage
+per view and saves target and prediction PNGs with excluded pixels black.
+Reported PSNR is pooled over the aligned foreground in the two held-out views,
+with separate per-view results. Native evaluation uses bounded ray chunks.
+Native keeps its saved ray depth and training sample count.
+Both methods use the original density controllers and shared linear-RGB L1
+loss. GGX cannot model all Mitsuba light transport effects, so report an
+unreached quality threshold explicitly. Run the short check before increasing
+resolution, kernels or updates.
+
+Add `--timing-only` to skip held-out evaluation and report synchronized
+seconds and milliseconds per update. This mode logs projection disagreement
+and times both methods on their shared foreground pixels.
+Training uses up to `--batch-rays 128` shared pixel centers per camera update
+by default to bound the native ray replay workload. Held-out evaluation uses
+all shared foreground pixels.
+Each method cycles through the same seeded shuffle of each camera's eligible
+pixels. The author’s epoch-based learning-rate schedule is mapped to the
+requested update count because this benchmark runs one optimizer update per
+camera batch. For 5,000 updates with the default ray config, Adam halves its
+learning rates every 1,250 updates and the geodesic cosine schedule spans
+5,000 updates. Initial rates and density thresholds are preserved. The resolved
+configuration and evaluation receipts record the schedule and learning rates.
+
+To exercise independent density policies in the ray-training benchmark, use
+`--independent-density --kernels 1000 --iterations 405`. Native keeps the
+original controllers and HKS uses its experimental residual/cost controller
+with its own splat weights and triangle-support counts. The first scheduled
+decisions are at zero-based updates 307 (native) and 400 (HKS). Scheduled
+checks can leave the kernel count unchanged. The run records density events
+and final counts. Both arms retain the original optimizers.
+
+Run an unprofiled quality and timing comparison across the first split in both
+methods, then run a separate short diagnostic profile:
+
+```bash
+python -B -m splatting_script.benchmarks.compare_ray_training \
+  --resolution 128 --kernels 1000 --iterations 405 --batch-rays 128 \
+  --eval-every 50 --independent-density --boundary-stop --execute
+
+python -B -m splatting_script.benchmarks.compare_ray_training \
+  --resolution 128 --kernels 1000 --iterations 24 --batch-rays 128 \
+  --eval-every 24 --profile-start 16 --profile-steps 8 \
+  --independent-density --boundary-stop --execute
+```
+
+Stage timings include synchronization and can overlap. Use the unprofiled
+comparison for performance claims. Peak PyTorch memory includes evaluation
+and excludes allocations owned by Mitsuba, Dr.Jit and OptiX.
+
+If NumPy or SciPy fails to import with a missing `GLIBCXX` version, put
+the active environment's library directory first for the benchmark process.
+For example, with `HK_PY` set to your Conda environment's Python executable:
+
+```bash
+HK_ENV=$("$HK_PY" -c 'import sys; print(sys.prefix)')
+LD_LIBRARY_PATH="$HK_ENV/lib:${LD_LIBRARY_PATH:-}" \
+  "$HK_PY" -B -m splatting_script.benchmarks.compare_ray_training --execute
+```
+
 ## Profiling
 
 Use a separate diagnostic run, not its timing for a speedup claim:

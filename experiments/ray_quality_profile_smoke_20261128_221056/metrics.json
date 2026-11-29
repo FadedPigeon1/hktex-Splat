@@ -1,0 +1,388 @@
+{
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "protocol": {
+    "config": "/scratch/user/franciscotorres2124/research/hktex/configs/multiview_hktex_knn_ray_small.yaml",
+    "renderer_config": "/scratch/user/franciscotorres2124/research/hktex/configs/render_ray.yaml",
+    "mesh": "/scratch/user/franciscotorres2124/research/hktex/data/converse/prepared/converse__free.glb",
+    "cameras": "/scratch/user/franciscotorres2124/research/hktex/data/converse/cameras.json",
+    "resolution": 64,
+    "kernels": 1000,
+    "iterations": 8,
+    "batch_rays": 128,
+    "eval_every": 4,
+    "eval_batch_rays": 256,
+    "profile_start": 4,
+    "profile_steps": 2,
+    "target_spp": 8,
+    "target_psnr": 20.0,
+    "timing_only": false,
+    "independent_density": true,
+    "boundary_stop": true,
+    "near": 0.01,
+    "seed": 0,
+    "output": "experiments/ray_quality_profile_smoke_20261128_221056",
+    "execute": true
+  },
+  "setup_seconds": 12.277927058981732,
+  "hks_setup_seconds": 4.433293324022088,
+  "native_training_spp": 8,
+  "initial_state_sha256": "3217c8c7d524dc04e9f216e85521cf76c48e70b3eb6c96c6b5af9328e8a6a53f",
+  "shared_targets_sha256": "f7f26857ecf92da1afce37d864355147fe1f442c0122727ae11db2aff536acb8",
+  "frames": [
+    {
+      "view": "top",
+      "pixels": 709,
+      "raster_only": 1,
+      "aligned_pixels": 530,
+      "excluded_from_quality": 179,
+      "matching_faces": 530,
+      "matching_positions": 533,
+      "max_hit_position_difference": 1.3113021850585938e-06,
+      "max_projection_error": 0.009112834930419922,
+      "sampled_pixels": 128
+    },
+    {
+      "view": "side",
+      "pixels": 931,
+      "raster_only": 2,
+      "aligned_pixels": 773,
+      "excluded_from_quality": 158,
+      "matching_faces": 773,
+      "matching_positions": 776,
+      "max_hit_position_difference": 5.811452865600586e-07,
+      "max_projection_error": 0.006438851356506348,
+      "sampled_pixels": 128
+    },
+    {
+      "view": "three_quarter",
+      "pixels": 568,
+      "raster_only": 2,
+      "aligned_pixels": 417,
+      "excluded_from_quality": 151,
+      "matching_faces": 417,
+      "matching_positions": 421,
+      "max_hit_position_difference": 1.8477439880371094e-06,
+      "max_projection_error": 0.004282832145690918,
+      "sampled_pixels": 128
+    },
+    {
+      "view": "logo_closeup",
+      "pixels": 3819,
+      "raster_only": 0,
+      "aligned_pixels": 3678,
+      "excluded_from_quality": 141,
+      "matching_faces": 3678,
+      "matching_positions": 3693,
+      "max_hit_position_difference": 4.6193599700927734e-07,
+      "max_projection_error": 0.0016597583889961243,
+      "sampled_pixels": 128
+    },
+    {
+      "view": "heldout_left",
+      "pixels": 905,
+      "raster_only": 2,
+      "aligned_pixels": 751,
+      "excluded_from_quality": 154,
+      "matching_faces": 751,
+      "matching_positions": 755,
+      "max_hit_position_difference": 8.344650268554688e-07,
+      "max_projection_error": 0.005643486976623535,
+      "sampled_pixels": 751
+    },
+    {
+      "view": "heldout_right",
+      "pixels": 468,
+      "raster_only": 1,
+      "aligned_pixels": 321,
+      "excluded_from_quality": 147,
+      "matching_faces": 321,
+      "matching_positions": 327,
+      "max_hit_position_difference": 1.0132789611816406e-06,
+      "max_projection_error": 0.004141092300415039,
+      "sampled_pixels": 321
+    }
+  ],
+  "methods": {
+    "Original Mitsuba HKTex": [
+      {
+        "update": 0,
+        "training_seconds": 0.4930475290166214,
+        "evaluation_seconds": 53.95395474199904,
+        "psnr_db": 6.812434133478083,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 7.254774903122455,
+            "pixels": 751,
+            "forward_seconds": 52.068287539994344
+          },
+          "heldout_right": {
+            "psnr_db": 5.9255554021097465,
+            "pixels": 321,
+            "forward_seconds": 1.885338819003664
+          }
+        }
+      },
+      {
+        "update": 4,
+        "training_seconds": 10.936681145976763,
+        "evaluation_seconds": 55.079036367009394,
+        "psnr_db": 6.991300910294993,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 7.403511184711861,
+            "pixels": 751,
+            "forward_seconds": 0.6791941029950976
+          },
+          "heldout_right": {
+            "psnr_db": 6.156823720409599,
+            "pixels": 321,
+            "forward_seconds": 0.445557588012889
+          }
+        }
+      },
+      {
+        "update": 8,
+        "training_seconds": 13.224214916001074,
+        "evaluation_seconds": 56.235142518009525,
+        "psnr_db": 7.082252668686573,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 7.505006201134386,
+            "pixels": 751,
+            "forward_seconds": 0.6972163630416617
+          },
+          "heldout_right": {
+            "psnr_db": 6.229325701775895,
+            "pixels": 321,
+            "forward_seconds": 0.45133485697442666
+          }
+        },
+        "torch_peak_memory": {
+          "allocated_bytes": 3725382144,
+          "reserved_bytes": 3959422976
+        }
+      }
+    ],
+    "Lit HKS": [
+      {
+        "update": 0,
+        "training_seconds": 0.0001112269819714129,
+        "evaluation_seconds": 3.917320712993387,
+        "psnr_db": 5.602764255303159,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 6.165431270632805,
+            "pixels": 751,
+            "forward_seconds": 3.029743293998763
+          },
+          "heldout_right": {
+            "psnr_db": 4.516109300846159,
+            "pixels": 321,
+            "forward_seconds": 0.887330967001617
+          }
+        }
+      },
+      {
+        "update": 4,
+        "training_seconds": 0.284668144013267,
+        "evaluation_seconds": 3.927385228977073,
+        "psnr_db": 5.7384429229300205,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 6.303380729152722,
+            "pixels": 751,
+            "forward_seconds": 0.005121370020788163
+          },
+          "heldout_right": {
+            "psnr_db": 4.648156479500132,
+            "pixels": 321,
+            "forward_seconds": 0.004760326002724469
+          }
+        }
+      },
+      {
+        "update": 8,
+        "training_seconds": 0.3263911430258304,
+        "evaluation_seconds": 3.9629799009417184,
+        "psnr_db": 5.817137567352115,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 6.355180614464615,
+            "pixels": 751,
+            "forward_seconds": 0.005055879009887576
+          },
+          "heldout_right": {
+            "psnr_db": 4.770181282350523,
+            "pixels": 321,
+            "forward_seconds": 0.00473205599701032
+          }
+        },
+        "torch_peak_memory": {
+          "allocated_bytes": 4029214208,
+          "reserved_bytes": 7837057024
+        }
+      }
+    ]
+  },
+  "profiles": {
+    "Native": {
+      "start": 4,
+      "requested_steps": 2,
+      "stages": {
+        "mitsuba_forward": {
+          "calls": 2,
+          "wall_seconds": 0.4488461969885975
+        },
+        "native_density_contributions": {
+          "calls": 2,
+          "wall_seconds": 0.009046333958394825
+        },
+        "density/ImportancePruningController/pre_backward_step": {
+          "calls": 2,
+          "wall_seconds": 0.00012513197725638747
+        },
+        "density/ErrorDensificationController/pre_backward_step": {
+          "calls": 2,
+          "wall_seconds": 9.027007035911083e-05
+        },
+        "mitsuba_backward": {
+          "calls": 2,
+          "wall_seconds": 0.6524011580040678
+        },
+        "density/ImportancePruningController/post_backward_step": {
+          "calls": 2,
+          "wall_seconds": 0.00014828296843916178
+        },
+        "density/ErrorDensificationController/post_backward_step": {
+          "calls": 2,
+          "wall_seconds": 6.727705476805568e-05
+        },
+        "optimizer/0": {
+          "calls": 2,
+          "wall_seconds": 0.002350156952161342
+        },
+        "optimizer/1": {
+          "calls": 2,
+          "wall_seconds": 0.0015549950185231864
+        }
+      },
+      "sample_reuse": [],
+      "scope": "Synchronized inclusive wall times; nested stages overlap. Do not sum rows. First prepare_knn receipt/setup is excluded. Sampling and scheduler calls are not separately timed. Diagnostic overhead is included in whole-run times; use a separate unprofiled run for performance."
+    },
+    "HKS": {
+      "start": 4,
+      "requested_steps": 2,
+      "stages": {
+        "camera_raster": {
+          "calls": 2,
+          "wall_seconds": 0.0013897169847041368
+        },
+        "sample_geometry": {
+          "calls": 2,
+          "wall_seconds": 0.001508180983364582
+        },
+        "renderer_preparation": {
+          "calls": 2,
+          "wall_seconds": 0.0003787000314332545
+        },
+        "spectral::source_state": {
+          "calls": 2,
+          "wall_seconds": 0.001656187989283353
+        },
+        "selector::spectral_pixel_candidates": {
+          "calls": 2,
+          "wall_seconds": 0.0007819970487616956
+        },
+        "selector::spectral_triangle_union": {
+          "calls": 2,
+          "wall_seconds": 0.0013071110006421804
+        },
+        "support::triangle_support": {
+          "calls": 2,
+          "wall_seconds": 0.0022890220279805362
+        },
+        "spectral::triangle_coefficients": {
+          "calls": 2,
+          "wall_seconds": 0.0006142799975350499
+        },
+        "support::spectral_pixel_tile_setup": {
+          "calls": 2,
+          "wall_seconds": 0.0005482459673658013
+        },
+        "support::splat_forward": {
+          "calls": 2,
+          "wall_seconds": 0.0006351809715852141
+        },
+        "support::training_contributions": {
+          "calls": 2,
+          "wall_seconds": 0.00032493798062205315
+        },
+        "material_lighting": {
+          "calls": 2,
+          "wall_seconds": 0.00024844601284712553
+        },
+        "hks_density/observe": {
+          "calls": 2,
+          "wall_seconds": 0.00014689704403281212
+        },
+        "hks_density/pre_backward_step": {
+          "calls": 2,
+          "wall_seconds": 0.0029893010505475104
+        },
+        "backward::triangle_coefficients": {
+          "calls": 2,
+          "wall_seconds": 0.00024297100026160479
+        },
+        "backward::spectral_source": {
+          "calls": 2,
+          "wall_seconds": 0.0001760889426805079
+        },
+        "hks_backward": {
+          "calls": 2,
+          "wall_seconds": 0.0032627389300614595
+        },
+        "hks_density/post_backward_step": {
+          "calls": 2,
+          "wall_seconds": 3.882398596033454e-05
+        },
+        "optimizer/0": {
+          "calls": 2,
+          "wall_seconds": 0.001728784991428256
+        },
+        "optimizer/1": {
+          "calls": 2,
+          "wall_seconds": 0.001161951047834009
+        }
+      },
+      "sample_reuse": [
+        {
+          "step": 4,
+          "samples": 128,
+          "unique_triangles": 128,
+          "singleton_triangles": 128,
+          "samples_per_triangle": 1.0
+        },
+        {
+          "step": 5,
+          "samples": 128,
+          "unique_triangles": 128,
+          "singleton_triangles": 128,
+          "samples_per_triangle": 1.0
+        }
+      ],
+      "scope": "Synchronized inclusive wall times; nested stages overlap. Do not sum rows. First prepare_knn receipt/setup is excluded. Sampling and scheduler calls are not separately timed. Diagnostic overhead is included in whole-run times; use a separate unprofiled run for performance."
+    }
+  }
+}
