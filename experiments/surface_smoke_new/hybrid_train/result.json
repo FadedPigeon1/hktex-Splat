@@ -1,0 +1,92 @@
+{
+  "status": "COMPLETE",
+  "backend": "hybrid",
+  "initial_identity": {
+    "model": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003",
+    "rng": "dddef5a7dc66d79ba1fbd94666dbb89644fa93f594cb30a8c1eb8560ff258f7a",
+    "sampler": "34c82ff3a00d57043c66bab09323bfb339803d68c2f25f747c39c593a2f1f9c7",
+    "evaluation": "015fb75c5cdebf1c66d45e88a0d7cfd38bfd23304e198853d6a6c4fb2e8edb3d"
+  },
+  "completed_updates": 4,
+  "original_optimise_call_seconds": 130.55717824585736,
+  "memory": {
+    "allocated_bytes": 2074878976,
+    "reserved_bytes": 3959422976
+  },
+  "final_kernel_count": 1000,
+  "density_parameter_change_steps": [],
+  "density_parameter_replacement_steps": [],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "1218a9b209c60e45ab8e5acda1323740b7b62e203add98f4b78b789cd0b2922c",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        1000,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        1000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        1000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        1000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        1000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        1000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "scope": "Inherited original training lifecycle plus receipt/validation/plot overhead. HKS sample packing and trace-tape work are included. No camera-render timing claim.",
+  "training_interval_seconds": 1.8417004197835922,
+  "final_loss": 0.5769037008285522,
+  "batch_sequence_sha256": "ac4f3e34e5de59f7096a841ea31a884b06d9f24e50517b6887e1dfef0febc235",
+  "final_model_sha256": "fab7257a90df5d0a4b233b2374baa2bd51e51b26ff1ee019ba86d840fbc918a3",
+  "final_checkpoint_sha256": "4ff61fb89c87a1b9991a149a6f920cb0132c4f2cf19fc1cc5b22e7f258838438",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.17990145087242126,
+      "psnr_db": 7.449653341344616,
+      "exact_match": false
+    },
+    "trained_backend": {
+      "mse": 0.17990171909332275,
+      "psnr_db": 7.449646866312312,
+      "exact_match": false
+    }
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 190.75604228209704
+}

@@ -1,0 +1,150 @@
+{
+  "status": "VERIFIED",
+  "backend": "native",
+  "initial_identity": {
+    "model": "026862cfa8d6bfc4c98e04d2aacdac08529e72b8db0ebf53d5e969dd8ae72a4d",
+    "rng": "92298cde00d9d6cf72e86b1919ecaab8a8f821cd39de4c682780a0b6bf07dff1",
+    "sampler": "a51ad9ee4c1a460069eb1e05d3a1ed269248ccad439b710ccc2095ab03bd169f",
+    "evaluation": "f05957e27a619d91c8035f4c023af62d54387c662c09a3a6d809b553d3112b81"
+  },
+  "completed_updates": 0,
+  "initialization": {
+    "policy": "shared-camera-initial-model",
+    "reference_snapshot": null,
+    "model_before_sha256": "026862cfa8d6bfc4c98e04d2aacdac08529e72b8db0ebf53d5e969dd8ae72a4d",
+    "copied_fields": [],
+    "model_after_sha256": "026862cfa8d6bfc4c98e04d2aacdac08529e72b8db0ebf53d5e969dd8ae72a4d"
+  },
+  "original_optimise_call_seconds": 100.81539976969361,
+  "memory": {
+    "allocated_bytes": 10818852864,
+    "reserved_bytes": 12132024320
+  },
+  "final_kernel_count": 5000,
+  "density_parameter_change_steps": [],
+  "density_parameter_replacement_steps": [],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "d4700a2d32fddb1f66ad9c6749f0c0b024f545ddab2f8a2bb83a8f859197bc44",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "diagnostic_unvalidated": false,
+  "strict_render_gate_passed": true,
+  "diagnostic_render_variation_accepted": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": null,
+  "surface_optimization": null,
+  "supervision": "camera",
+  "raster_backend": "nvdiffrast",
+  "raster_near": 0.01,
+  "support_pruning": "prefix",
+  "device_visibility": false,
+  "batch_identity_scope": "camera metadata only; no per-step pixel fingerprint",
+  "raster_validation": {
+    "passed": true,
+    "interior_samples": 201,
+    "bary_max_abs": 1.1367979202425715e-07,
+    "scope": "32-square synthetic GPU setup check; raster edges are not bit-exact CPU coverage"
+  },
+  "visibility": "fresh",
+  "camera_geometry_builds": 0,
+  "camera_geometry_hits": 0,
+  "camera_workload": null,
+  "camera_selector_stats": null,
+  "target_sampling": "gpu",
+  "target_texture_validation": {
+    "passed": true,
+    "exact": true,
+    "materials": 1,
+    "device": "cuda:0",
+    "scope": "Setup nearest-texel lookup check; UV interpolation remains the original NumPy einsum",
+    "device_interpolation": {
+      "passed": true,
+      "exact": true,
+      "samples": 710,
+      "scope": "First bounded device frame sample; not an exhaustive texel-boundary proof"
+    }
+  },
+  "target_texture_device_bytes": 205527616,
+  "target_timing_scope": "Host UV/target preparation and GPU enqueue; CUDA completion is covered by synchronized training/worker times",
+  "camera_data_stats": {
+    "frames": 1,
+    "raster_seconds": 0.04208088666200638,
+    "target_seconds": 0.03357846848666668,
+    "raster_calls": 1,
+    "visibility_hits": 0,
+    "visibility_invalidations": 0,
+    "visibility_bytes": 0
+  },
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 19.90229039080441,
+    "seed_and_mesh_data_setup": 0.5856536757200956,
+    "sampler_cache_setup": 3.0006490629166365,
+    "trainer_model_and_spectral_setup": 30.590648444369435,
+    "controls_provenance_and_final_gpu_wait": 4.369182303547859
+  },
+  "loop_before_receipt_seconds": 14.407162249088287,
+  "initial_receipt_and_gates_seconds": 86.40766289457679,
+  "density_policy": "original",
+  "optimizer_policy": "original",
+  "density_configuration": [],
+  "density_events": [],
+  "training_plots": false,
+  "scope": "Camera rasterization (policy fresh), target lookup, image-space forward/backward, adaptive density and optimization. Complete worker includes setup/evaluation/saving; first frame and initial gates precede training interval. Unlit RGB, not relighting.",
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 164.3207023460418
+}

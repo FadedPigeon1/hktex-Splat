@@ -1,24 +1,34 @@
-"""Provide the recorded fixed training and held-out camera definitions.
+"""Load recorded training cameras and derive the fixed held-out views."""
 
-Shared rendering/training/benchmark geometry inputs.
-Main API: camera, cameras."""
-import copy
+from copy import deepcopy
+
 from hktex_splatting.utils.experiment_io import CAMERAS, VIEWS
 
-def camera(view, resolution, path=CAMERAS):
-    # The original camera helper restricts resolution to 512/1024. Reuse its
-    # established basis at 512, then change only pixel dimensions for the smoke test.
-    from hktex_splatting.utils.reference_assets import camera as original_camera
-    c = original_camera(view, 512, path)
-    return dict(c, width=resolution, height=resolution)
 
-def cameras(path=None):
+def camera(view, resolution, path=CAMERAS):
+    """Load one recorded view at the requested square resolution."""
+    from hktex_splatting.utils.reference_assets import _camera_from_record, read_json
+
+    return _camera_from_record(read_json(path)["views"][view], view, resolution)
+
+
+def cameras(path=None, *, resolution=500):
+    """Load the four training views with one JSON read and add two held-out views."""
     import numpy as np
-    out={v:camera(v,500,CAMERAS if path is None else path) for v in VIEWS}
-    # Fixed BEFORE quality evaluation, unrelated to support construction.
-    # Both methods use these same independent views; no tuning on them.
-    for name,base,angle in [('heldout_left','side',27),('heldout_right','three_quarter',-31)]:
-        c=copy.deepcopy(out[base]);p=np.array(c['position'])-c['target']
-        theta=np.deg2rad(angle);rot=np.array([[np.cos(theta),0,np.sin(theta)],[0,1,0],[-np.sin(theta),0,np.cos(theta)]])
-        c['position']=(rot@p+np.array(c['target'])).tolist();out[name]=c
-    return out
+
+    from hktex_splatting.utils.reference_assets import _camera_from_record, read_json
+
+    records = read_json(CAMERAS if path is None else path)["views"]
+    views = {view: _camera_from_record(records[view], view, resolution) for view in VIEWS}
+
+    # Both methods evaluate the same fixed rotations around the look-at target.
+    for name, base, angle in (("heldout_left", "side", 27), ("heldout_right", "three_quarter", -31)):
+        heldout = deepcopy(views[base])
+        target = np.array(heldout["target"])
+        displacement = np.array(heldout["position"]) - target
+        theta = np.deg2rad(angle)
+        cos_theta, sin_theta = np.cos(theta), np.sin(theta)
+        rotation = np.array([[cos_theta, 0, sin_theta], [0, 1, 0], [-sin_theta, 0, cos_theta]])
+        heldout["position"] = (rotation @ displacement + target).tolist()
+        views[name] = heldout
+    return views

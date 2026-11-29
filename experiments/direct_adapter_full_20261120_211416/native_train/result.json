@@ -1,0 +1,133 @@
+{
+  "status": "COMPLETE",
+  "backend": "native",
+  "initial_identity": {
+    "model": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003",
+    "rng": "dddef5a7dc66d79ba1fbd94666dbb89644fa93f594cb30a8c1eb8560ff258f7a",
+    "sampler": "34c82ff3a00d57043c66bab09323bfb339803d68c2f25f747c39c593a2f1f9c7",
+    "evaluation": "015fb75c5cdebf1c66d45e88a0d7cfd38bfd23304e198853d6a6c4fb2e8edb3d"
+  },
+  "completed_updates": 5000,
+  "initialization": {
+    "policy": "shared-kernel-placement",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/direct_adapter_full_20261120_211416/native_verify/initial.pt",
+    "model_before_sha256": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003",
+    "copied_fields": [],
+    "model_after_sha256": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003"
+  },
+  "original_optimise_call_seconds": 230.26901344768703,
+  "memory": {
+    "allocated_bytes": 5049948672,
+    "reserved_bytes": 5238685696
+  },
+  "final_kernel_count": 5000,
+  "density_parameter_change_steps": [
+    400,
+    500,
+    600,
+    700,
+    800
+  ],
+  "density_parameter_replacement_steps": [
+    400,
+    500,
+    600,
+    700,
+    800,
+    1000,
+    2000
+  ],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "cd1f3da75bd545eb0914c08f820ba055bcc5f24695623cb546ee30b5b6ebe3fe",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": null,
+  "surface_optimization": null,
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 12.877239698544145,
+    "seed_and_mesh_data_setup": 0.5498563554137945,
+    "sampler_cache_setup": 3.3080577850341797e-06,
+    "trainer_model_and_spectral_setup": 3.7284053284674883,
+    "controls_provenance_and_final_gpu_wait": 4.413848714902997
+  },
+  "loop_before_receipt_seconds": 72.26145370677114,
+  "initial_receipt_and_gates_seconds": 22.64164001494646,
+  "training_plots": false,
+  "scope": "Inherited original training lifecycle plus receipt/validation/plot overhead. HKS sample packing and trace-tape work are included. No camera-render timing claim.",
+  "training_interval_seconds": 135.36584508046508,
+  "loop_setup_and_initial_gates_seconds": 94.90316889993846,
+  "final_loss": 0.012832969427108765,
+  "batch_sequence_sha256": "566036bdbf634d0ae0d22934afa2c5e98f0de578a2e54c1780b34f68035d6456",
+  "final_model_sha256": "abecaa4abb0d0e15ebfad96eb6fd60c06e467b84fac0c1f5b9604239be6837cf",
+  "final_checkpoint_sha256": "be0158bbb56d778644bbd547d13b77603efc2d8b14e45793e5f88efe632b47cc",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.0040464382618665695,
+      "psnr_db": 23.929270814261837,
+      "exact_match": false
+    },
+    "trained_backend": {
+      "mse": 0.0040464382618665695,
+      "psnr_db": 23.929270814261837,
+      "exact_match": false
+    }
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 261.5136632900685
+}

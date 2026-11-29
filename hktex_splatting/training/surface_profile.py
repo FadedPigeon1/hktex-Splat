@@ -68,6 +68,10 @@ class SurfaceStageProfiler:
             dataset=self.trainer.datamodule.train_dataset
             if hasattr(dataset,'visibility_buffers'):
                 wrap(dataset,'visibility_buffers','camera_rasterization')
+                wrap(dataset, '_check_fixed_mesh', 'camera_raster::fixed_mesh_check')
+                if dataset.raster_backend == 'nvdiffrast':
+                    for method in ('project', 'rasterize', 'decode'):
+                        wrap(dataset.raster, method, 'camera_raster::' + method)
                 if hasattr(dataset,'shade_target'):
                     wrap(dataset,'shade_target','camera_target_lighting')
                 sampler=getattr(dataset,'target_sampler',None)

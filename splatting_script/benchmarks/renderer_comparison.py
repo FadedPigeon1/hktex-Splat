@@ -536,7 +536,7 @@ def _execute(args, process_start, jit, instrumentation=None):
         raise ValueError('Target mesh vertex alignment mismatch')
     names = ('top', 'side', 'three_quarter', 'logo_closeup')
     geometry_names = names+('heldout_left','heldout_right') if args.research or args.preflight_only else names
-    cams = {n:dict(c, width=args.resolution, height=args.resolution) for n,c in cameras().items()}
+    cams = cameras(resolution=args.resolution)
     geometry, direct_renderers, resident_geometry = {}, {}, {}
     if observer is not None:
         observer.extra_components['camera_geometry_and_targets'] = lambda:[list(geometry.values()),[

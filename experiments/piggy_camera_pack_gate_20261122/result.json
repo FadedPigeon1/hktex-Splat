@@ -1,0 +1,83 @@
+{
+  "scope": "Exact fresh camera surface/dispatch arrays vs original constructor; integer flags tested directly without aborting CUDA context",
+  "cases": [
+    {
+      "h": 1,
+      "w": 1,
+      "pixels": 1,
+      "exact": true,
+      "mutation_guard": true
+    },
+    {
+      "h": 8,
+      "w": 16,
+      "pixels": 125,
+      "exact": true,
+      "mutation_guard": true
+    },
+    {
+      "h": 64,
+      "w": 64,
+      "pixels": 4049,
+      "exact": true,
+      "mutation_guard": true
+    },
+    {
+      "h": 128,
+      "w": 192,
+      "pixels": 24358,
+      "exact": true,
+      "mutation_guard": true
+    },
+    {
+      "h": 256,
+      "w": 256,
+      "pixels": 64915,
+      "exact": true,
+      "mutation_guard": true
+    },
+    {
+      "h": 64,
+      "w": 64,
+      "pixels": 0,
+      "exact": true,
+      "mutation_guard": true
+    }
+  ],
+  "invalid": [
+    "negative_face",
+    "large_face",
+    "negative_pixel",
+    "large_pixel",
+    "unordered",
+    "duplicate",
+    "missing_foreground",
+    "background_pixel",
+    "negative_bary",
+    "nan_bary",
+    "inf_bary",
+    "bad_sum"
+  ],
+  "fallbacks": true,
+  "valid_flag_checks": true,
+  "shader_integer_settings": true,
+  "timings": [
+    {
+      "order": [
+        "old",
+        "new"
+      ],
+      "old_wall_ms": 1.1348234489560127,
+      "new_wall_ms": 0.614800862967968
+    },
+    {
+      "order": [
+        "new",
+        "old"
+      ],
+      "new_wall_ms": 0.5969986319541931,
+      "old_wall_ms": 1.0560264810919762
+    }
+  ],
+  "status": "PASSED"
+}

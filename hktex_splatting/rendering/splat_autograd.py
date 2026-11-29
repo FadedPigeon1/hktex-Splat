@@ -1,13 +1,16 @@
-"""Shared splat autograd contract and backward used by Heat-Kernel Splatting.
+"""Connect HKS splatting and material lighting to PyTorch autograd.
 
-Shared training forward/backward; visibility and support decisions are fixed per call.
-Main API: PreparedScene, _Splat, splat."""
+The splat adjoint differentiates RGB through the selected contributions into
+heat, distance coefficients, colors and filters. Visibility and contribution
+membership are fixed for that backward pass. The resident benchmark reference
+uses a separate forward and shares this autograd wrapper.
+"""
 from dataclasses import dataclass
 import torch
 import triton
 from torch.autograd.function import once_differentiable
 
-from hktex_splatting.rendering.triangle_tile_layout import Dispatch
+from hktex_splatting.rendering.gpu_dispatch import DeviceDispatch
 from hktex_splatting.triton import (
     splat_contributions as gpu,
     heat_kernel_backward as backward,
@@ -21,13 +24,15 @@ class _MaterialLighting(torch.autograd.Function):
     def forward(ctx, albedo, normals, view, mode, direction, ambient, intensity, roughness, specular):
         ctx.set_materialize_grads(False)
         output = torch.empty_like(albedo)
-        multiplier = albedo.new_empty((len(albedo),) if ctx.needs_input_grad[0] else (0,))
+        save_multiplier = ctx.needs_input_grad[0]
+        # Triton specializes out the multiplier write during inference.
+        multiplier = albedo.new_empty((len(albedo),)) if save_multiplier else output
         if len(albedo):
             runtime_kernels.material_lighting_forward[(triton.cdiv(len(albedo), 128),)](
                 albedo, normals, view, output, multiplier, len(albedo), *direction,
                 ambient, intensity, roughness**4, specular, mode == 'ggx',
-                ctx.needs_input_grad[0], 128, num_warps=4, enable_fp_fusion=False)
-        if ctx.needs_input_grad[0]:
+                save_multiplier, 128, num_warps=4, enable_fp_fusion=False)
+        if save_multiplier:
             ctx.save_for_backward(albedo, multiplier)
         return output
 
@@ -55,7 +60,7 @@ def material_lighting(albedo, normals, view, mode, direction, ambient, intensity
 @dataclass
 class PreparedScene:
     """Own fixed visibility and the current support/task snapshot consumed by splat autograd."""
-    plan: Dispatch
+    plan: DeviceDispatch
     kernels: torch.Tensor
     bary: torch.Tensor
     face_ids: torch.Tensor
@@ -85,13 +90,11 @@ class PreparedScene:
 
     def record_origin(self, start):
         # Device plans carry launch metadata without downloading task offsets.
-        if hasattr(self.plan, 'record_origin'):
-            return self.plan.record_origin(start)
-        return int(self.plan.record_offsets[start])
+        return self.plan.record_origin(start)
 
 
 class _Splat(torch.autograd.Function):
-    """Differentiate selected spectral contributions; HKS uses this backward unchanged."""
+    """Differentiate selected spectral contributions."""
     @staticmethod
     def forward(ctx, heat, metric, colors, base, epsilon, sharpness, scene,
                 inner_k, sigma, distance_eps, power, runtime_counts):
@@ -117,9 +120,10 @@ class _Splat(torch.autograd.Function):
                 offsets, permutation, re, rw, active, se, sw, n, scene.width,
                 inner_k, 32, num_warps=4, enable_fp_fusion=False)
         rgb = heat.new_empty((n, 3))
-        reconstruction = runtime_kernels.reconstruct if runtime_counts else gpu.reconstruct
-        reconstruction[(n,)](se, sw, scene.kernels, colors, base, scene.face_ids,
-            rgb, n, scene.kernels.numel(), 32, num_warps=4, enable_fp_fusion=False)
+        if n:
+            reconstruction = runtime_kernels.reconstruct if runtime_counts else gpu.reconstruct
+            reconstruction[(n,)](se, sw, scene.kernels, colors, base, scene.face_ids,
+                rgb, n, scene.kernels.numel(), 32, num_warps=4, enable_fp_fusion=False)
         ctx.save_for_backward(heat, metric, colors, base, epsilon, sharpness,
                               se, sw, scene.kernels, scene.bary, scene.face_ids)
         ctx.recipe = (sigma, distance_eps, power)
@@ -130,26 +134,43 @@ class _Splat(torch.autograd.Function):
     @once_differentiable
     def backward(ctx, grad):
         heat, metric, colors, base, epsilon, sharpness, se, sw, kernels, bary, ids = ctx.saved_tensors
+        inputs = (heat, metric, colors, base, epsilon, sharpness)
         needs = ctx.needs_input_grad[:6]
-        gradients = [torch.zeros_like(t) if need else None for t, need in zip(
-            (heat, metric, colors, base, epsilon, sharpness), needs)]
-        # Frozen field/color inputs need no gradient allocation or atomic work.
-        dummy = heat.new_empty(1)
-        gh, gm, gc, gb, ge, gs = [g if g is not None else dummy for g in gradients]
-        need_weight = any(needs[i] for i in (0, 1, 4, 5))
-        gw = torch.empty_like(sw) if need_weight else dummy
+        need_heat, need_metric, need_colors, need_base, need_epsilon, need_sharpness = needs
+        gradients = [
+            torch.zeros_like(tensor) if needed else None
+            for tensor, needed in zip(inputs, needs)
+        ]
         n = ids.numel()
-        kernels_impl = runtime_kernels if ctx.runtime_counts else backward
-        kernels_impl.reconstruct_backward[(n,)](
-            se, sw, kernels, colors, base, ids, grad.contiguous(), gw, gc, gb,
-            kernels.numel(), 32, needs[2], needs[3], need_weight,
-            num_warps=4, enable_fp_fusion=False)
-        if need_weight:
-            kernels_impl.emit_backward[(n,)](
-                se, gw, bary, kernels, heat, metric, epsilon, sharpness,
-                gh, gm, ge, gs, kernels.numel(), 32, *ctx.recipe,
-                needs[0], needs[1], needs[4], needs[5],
+        if not n or all(value is None for value in gradients):
+            return (*gradients, None, None, None, None, None, None)
+
+        # Each missing output is disabled by a compile-time flag. Borrow its
+        # input pointer instead of allocating a tensor that is never accessed.
+        gh, gm, gc, gb, ge, gs = (g if g is not None else t for g, t in zip(gradients, inputs))
+        grad = grad.contiguous()
+        pair_count = kernels.numel()
+        if getattr(ctx, 'fused_backward', False):
+            sigma, eps, _ = ctx.recipe
+            runtime_kernels.splat_backward[(n,)](
+                se, sw, bary, kernels, heat, metric, epsilon, sharpness, colors, base,
+                ids, grad, gh, gm, ge, gs, gc, gb, pair_count, 32,
+                sigma, eps, need_heat, need_metric, need_epsilon, need_sharpness, need_colors, need_base,
+                num_warps=1, enable_fp_fusion=False)
+        else:
+            need_weight = need_heat or need_metric or need_epsilon or need_sharpness
+            gw = torch.empty_like(sw) if need_weight else sw
+            kernels_impl = runtime_kernels if ctx.runtime_counts else backward
+            kernels_impl.reconstruct_backward[(n,)](
+                se, sw, kernels, colors, base, ids, grad, gw, gc, gb,
+                pair_count, 32, need_colors, need_base, need_weight,
                 num_warps=4, enable_fp_fusion=False)
+            if need_weight:
+                kernels_impl.emit_backward[(n,)](
+                    se, gw, bary, kernels, heat, metric, epsilon, sharpness,
+                    gh, gm, ge, gs, pair_count, 32, *ctx.recipe,
+                    need_heat, need_metric, need_epsilon, need_sharpness,
+                    num_warps=4, enable_fp_fusion=False)
         return (*gradients, None, None, None, None, None, None)
 
 

@@ -1,0 +1,105 @@
+{
+  "status": "COMPLETE",
+  "backend": "hybrid",
+  "initial_identity": {
+    "model": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003",
+    "rng": "dddef5a7dc66d79ba1fbd94666dbb89644fa93f594cb30a8c1eb8560ff258f7a",
+    "sampler": "34c82ff3a00d57043c66bab09323bfb339803d68c2f25f747c39c593a2f1f9c7",
+    "evaluation": "015fb75c5cdebf1c66d45e88a0d7cfd38bfd23304e198853d6a6c4fb2e8edb3d"
+  },
+  "completed_updates": 1001,
+  "original_optimise_call_seconds": 213.56616299320012,
+  "memory": {
+    "allocated_bytes": 2173135360,
+    "reserved_bytes": 3959422976
+  },
+  "final_kernel_count": 5000,
+  "density_parameter_change_steps": [
+    400,
+    500,
+    600,
+    700,
+    800
+  ],
+  "density_parameter_replacement_steps": [
+    400,
+    500,
+    600,
+    700,
+    800,
+    1000
+  ],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "84c7fcd5cacb8463c33df6851fa47be70df9a1b27f64a48731bf582933071839",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "scope": "Inherited original training lifecycle plus receipt/validation/plot overhead. HKS sample packing and trace-tape work are included. No camera-render timing claim.",
+  "training_interval_seconds": 91.42435308266431,
+  "final_loss": 0.016952935606241226,
+  "batch_sequence_sha256": "367db3cf450230d511e89692118a83cd600fb2f75e0c83bed748750a9f3efbe0",
+  "final_model_sha256": "8fe1b70edb4b1a692004553dc7af9e1cda881337232c0732a60b7ee300114f00",
+  "final_checkpoint_sha256": "6c2fce773e5e732f15e39ef91de472cd3b99918411b1a7cf9b187b4d9a940862",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.005572750233113766,
+      "psnr_db": 22.539304212917717,
+      "exact_match": false
+    },
+    "trained_backend": {
+      "mse": 0.005564486142247915,
+      "psnr_db": 22.545749348135704,
+      "exact_match": false
+    }
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 275.75402014516294
+}

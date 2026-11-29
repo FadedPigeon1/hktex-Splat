@@ -144,6 +144,36 @@ def expand_triangle_work(support, geometry, patch_tiles, tile_count):
 
 
 @triton.jit
+def _weighted_response(p, entry, kernel, found, BARY, HEAT, METRIC,
+                       EPSILON, SHARPNESS, SIGMA: tl.constexpr, DIST_EPS: tl.constexpr):
+    p = tl.broadcast_to(p, entry.shape)
+    kernel = tl.broadcast_to(kernel, entry.shape)
+    b0 = tl.load(BARY+p*3, found, 0.)
+    b1 = tl.load(BARY+p*3+1, found, 0.)
+    b2 = tl.load(BARY+p*3+2, found, 0.)
+    h = (tl.load(HEAT+entry*3, found, 0.)*b0+
+         tl.load(HEAT+entry*3+1, found, 0.)*b1+
+         tl.load(HEAT+entry*3+2, found, 0.)*b2)
+    g0 = tl.load(METRIC+entry*6, found, 0.)
+    g1 = tl.load(METRIC+entry*6+1, found, 0.)
+    g2 = tl.load(METRIC+entry*6+2, found, 0.)
+    g3 = tl.load(METRIC+entry*6+3, found, 0.)
+    g4 = tl.load(METRIC+entry*6+4, found, 0.)
+    g5 = tl.load(METRIC+entry*6+5, found, 0.)
+    d = tl.maximum(g0*b0*b0+g1*b1*b1+g2*b2*b2+2*(g3*b0*b1+g4*b0*b2+g5*b1*b2), 0.)
+    r = h*tl.exp(-(d+DIST_EPS)/(2*SIGMA*SIGMA))
+    ep = tl.load(EPSILON+kernel, found, 0.)
+    sh = tl.load(SHARPNESS+kernel, found, 1.)
+    # Match the Torch float32 filter's rounded division. Approximate
+    # reciprocal can add one ULP near saturation and swap top-30 members.
+    y = libdevice.div_rn(1.,1.+libdevice.exp(-sh*(r-ep)))
+    y0 = libdevice.div_rn(1.,1.+libdevice.exp(sh*ep))
+    y1 = libdevice.div_rn(1.,1.+libdevice.exp(-sh*(1.-ep)))
+    weight = tl.minimum(tl.maximum(libdevice.div_rn(y-y0,y1-y0+1e-8), 0.), 1.)
+    return r, weight
+
+
+@triton.jit
 def _hybrid_emit(QUEUE, RANGES, COUNT, ENTRIES, ENTRY_FACES, CSR_OFFSETS,
                  TILE_PIXELS, FACE_IDS, PIXEL_OFFSETS, BARY, HEAT, METRIC,
                  EPSILON, SHARPNESS, REC_ENTRY, REC_WEIGHT, RESPONSE,
@@ -189,28 +219,8 @@ def _hybrid_emit(QUEUE, RANGES, COUNT, ENTRIES, ENTRY_FACES, CSR_OFFSETS,
             admitted = tl.load(PIXEL_CANDIDATES+p*CANDIDATES+left,
                                found & (left < CANDIDATES), -1) == kernel
             found &= admitted
-        b0 = tl.load(BARY+p*3, found, 0.)
-        b1 = tl.load(BARY+p*3+1, found, 0.)
-        b2 = tl.load(BARY+p*3+2, found, 0.)
-        h = (tl.load(HEAT+entry*3, found, 0.)*b0+
-             tl.load(HEAT+entry*3+1, found, 0.)*b1+
-             tl.load(HEAT+entry*3+2, found, 0.)*b2)
-        g0 = tl.load(METRIC+entry*6, found, 0.)
-        g1 = tl.load(METRIC+entry*6+1, found, 0.)
-        g2 = tl.load(METRIC+entry*6+2, found, 0.)
-        g3 = tl.load(METRIC+entry*6+3, found, 0.)
-        g4 = tl.load(METRIC+entry*6+4, found, 0.)
-        g5 = tl.load(METRIC+entry*6+5, found, 0.)
-        d = tl.maximum(g0*b0*b0+g1*b1*b1+g2*b2*b2+2*(g3*b0*b1+g4*b0*b2+g5*b1*b2), 0.)
-        r = h*tl.exp(-(d+DIST_EPS)/(2*SIGMA*SIGMA))
-        ep = tl.load(EPSILON+kernel)
-        sh = tl.load(SHARPNESS+kernel)
-        # Match the Torch float32 filter's rounded division. Approximate
-        # reciprocal can add one ULP near saturation and swap top-30 members.
-        y = libdevice.div_rn(1.,1.+libdevice.exp(-sh*(r-ep)))
-        y0 = libdevice.div_rn(1.,1.+libdevice.exp(sh*ep))
-        y1 = libdevice.div_rn(1.,1.+libdevice.exp(-sh*(1.-ep)))
-        weight = tl.minimum(tl.maximum(libdevice.div_rn(y-y0,y1-y0+1e-8), 0.), 1.)
+        r, weight = _weighted_response(p, entry, kernel, found, BARY, HEAT, METRIC,
+                                       EPSILON, SHARPNESS, SIGMA, DIST_EPS)
         # Unique (kernel,tile) keys + unique CSR incidences + disjoint visible
         # tile pixels give exclusive ownership of every compact record slot.
         slot = tl.load(PIXEL_OFFSETS+p, found, 0)+entry-tl.load(CSR_OFFSETS+face, found, 0)
@@ -218,6 +228,44 @@ def _hybrid_emit(QUEUE, RANGES, COUNT, ENTRIES, ENTRY_FACES, CSR_OFFSETS,
         tl.store(REC_WEIGHT+slot, weight, found)
         if CAPTURE_RESPONSE:
             tl.store(RESPONSE+slot, r, found)
+
+
+@triton.jit(do_not_specialize=['search_steps'])
+def spectral_tile_emit(TILE_PIXELS, FACE_IDS, PIXEL_OFFSETS, BARY, CANDIDATE_IDS,
+                       CSR_OFFSETS, CSR_KERNELS, HEAT, METRIC, EPSILON, SHARPNESS,
+                       REC_ENTRY, REC_WEIGHT, RESPONSE, search_steps,
+                       AREA: tl.constexpr, K: tl.constexpr, BLOCK: tl.constexpr,
+                       SIGMA: tl.constexpr, DIST_EPS: tl.constexpr, CAPTURE: tl.constexpr):
+    """Emit each visible pixel's candidates directly into its existing CSR slots."""
+    tile, pixel_lane = tl.program_id(0), tl.program_id(1)
+    p = tl.load(TILE_PIXELS + tile * AREA + pixel_lane)
+    if p >= 0:
+        face = tl.load(FACE_IDS + p)
+        start, end = tl.load(CSR_OFFSETS + face), tl.load(CSR_OFFSETS + face + 1)
+        rank = tl.arange(0, BLOCK)
+        valid = rank < K
+        kernel = tl.load(CANDIDATE_IDS + p * K + rank, valid, 0)
+        entry = start + rank
+        if end - start != K:
+            # If several pixels disagree, locate each candidate in the sorted
+            # face union. For a singleton face the sorted rows already coincide.
+            lo = tl.full((BLOCK,), 0, tl.int64) + start
+            hi = tl.full((BLOCK,), 0, tl.int64) + end
+            for _ in range(search_steps):
+                mid = (lo + hi) // 2
+                key = tl.load(CSR_KERNELS + mid, valid & (mid < end), 2147483647)
+                advance = key < kernel
+                lo = tl.where(advance, mid + 1, lo)
+                hi = tl.where(advance, hi, mid)
+            entry = lo
+        found = valid & (entry < end) & (tl.load(CSR_KERNELS + entry, valid & (entry < end), -1) == kernel)
+        r, weight = _weighted_response(p, entry, kernel, found, BARY, HEAT, METRIC,
+                                       EPSILON, SHARPNESS, SIGMA, DIST_EPS)
+        slot = tl.load(PIXEL_OFFSETS + p) + entry - start
+        tl.store(REC_ENTRY + slot, entry, found)
+        tl.store(REC_WEIGHT + slot, weight, found)
+        if CAPTURE:
+            tl.store(RESPONSE + slot, r, found)
 
 
 def hybrid_forward(heat, metric, colors, base, epsilon, sharpness, work, inner, sigma, distance_eps):
@@ -233,7 +281,16 @@ def hybrid_forward(heat, metric, colors, base, epsilon, sharpness, work, inner, 
         capture = getattr(work, 'capture_response', True)
         response = heat.new_zeros(fragments) if capture else rw
         candidates = getattr(work, 'pixel_candidates', None)
-        if work.keys.numel():
+        if work.direct_spectral and p:
+            k = candidates.shape[1]
+            area = g.tile_size**2
+            spectral_tile_emit[(g.tile_count, area)](
+                g.tile_pixels, g.face_ids, work.pixel_offsets, g.bary, candidates,
+                support.offsets, support.kernels, heat, metric, epsilon, sharpness,
+                re, rw, response, support.maximum.bit_length(), area, k,
+                triton.next_power_of_2(k), sigma, distance_eps, capture,
+                num_warps=2, enable_fp_fusion=False)
+        elif work.keys.numel():
             # Polynomial interpolation needs few registers: cover a full 8x8
             # tile per program instead of the small spectral-gather groups.
             group = min(64, g.tile_size**2)

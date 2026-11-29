@@ -1,0 +1,288 @@
+{
+  "status": "COMPLETE",
+  "backend": "hybrid",
+  "initial_identity": {
+    "model": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003",
+    "rng": "dddef5a7dc66d79ba1fbd94666dbb89644fa93f594cb30a8c1eb8560ff258f7a",
+    "sampler": "34c82ff3a00d57043c66bab09323bfb339803d68c2f25f747c39c593a2f1f9c7",
+    "evaluation": "015fb75c5cdebf1c66d45e88a0d7cfd38bfd23304e198853d6a6c4fb2e8edb3d"
+  },
+  "completed_updates": 5000,
+  "initialization": {
+    "policy": "shared-kernel-placement",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/custom_hks_full_20261120_220334/native_verify/initial.pt",
+    "model_before_sha256": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003",
+    "copied_fields": [],
+    "model_after_sha256": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003"
+  },
+  "original_optimise_call_seconds": 327.65088769234717,
+  "memory": {
+    "allocated_bytes": 2334947328,
+    "reserved_bytes": 4104126464
+  },
+  "final_kernel_count": 4581,
+  "density_parameter_change_steps": [
+    400,
+    600,
+    800,
+    1000,
+    1200,
+    1400,
+    1600,
+    1800,
+    2000,
+    2200,
+    2400,
+    2600,
+    2800,
+    3000,
+    3200,
+    3400
+  ],
+  "density_parameter_replacement_steps": [
+    400,
+    600,
+    800,
+    1000,
+    1200,
+    1400,
+    1600,
+    1800,
+    2000,
+    2200,
+    2400,
+    2600,
+    2800,
+    3000,
+    3200,
+    3400
+  ],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "4b99a43830a0a65a935469cabf078de4f6308225269d6932dd3e9183d0d92c75",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        4581,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        4581
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        4581
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        4581
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        4581
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        4581,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": null,
+  "surface_optimization": {
+    "fixed_bound_bytes": 39000000,
+    "fixed_bound_cache_budget_fallback": false,
+    "gpu_selector_batch_faces": 512,
+    "sample_layout": "flat_gpu_sample_tiles",
+    "selector_merge": "row-radix"
+  },
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 15.15385472215712,
+    "seed_and_mesh_data_setup": 0.548195842653513,
+    "sampler_cache_setup": 1.7061829566955566e-06,
+    "trainer_model_and_spectral_setup": 3.2363963294774294,
+    "controls_provenance_and_final_gpu_wait": 4.23403886705637
+  },
+  "loop_before_receipt_seconds": 88.96222961880267,
+  "initial_receipt_and_gates_seconds": 31.76391645334661,
+  "density_policy": "hks",
+  "optimizer_policy": "hks",
+  "density_configuration": [
+    {
+      "start_iter": 400,
+      "stop_iter": 3500,
+      "interval": 200,
+      "max_kernels": 5000,
+      "min_kernels": 1000,
+      "growth_ratio": 0.1,
+      "prune_ratio": 0.02,
+      "error_threshold": 0.03,
+      "min_observed_steps": 20
+    }
+  ],
+  "density_events": [
+    {
+      "step": 400,
+      "before": 1000,
+      "after": 1100,
+      "added": 100,
+      "removed": 0
+    },
+    {
+      "step": 600,
+      "before": 1100,
+      "after": 1210,
+      "added": 110,
+      "removed": 0
+    },
+    {
+      "step": 800,
+      "before": 1210,
+      "after": 1331,
+      "added": 121,
+      "removed": 0
+    },
+    {
+      "step": 1000,
+      "before": 1331,
+      "after": 1464,
+      "added": 133,
+      "removed": 0
+    },
+    {
+      "step": 1200,
+      "before": 1464,
+      "after": 1610,
+      "added": 146,
+      "removed": 0
+    },
+    {
+      "step": 1400,
+      "before": 1610,
+      "after": 1771,
+      "added": 161,
+      "removed": 0
+    },
+    {
+      "step": 1600,
+      "before": 1771,
+      "after": 1948,
+      "added": 177,
+      "removed": 0
+    },
+    {
+      "step": 1800,
+      "before": 1948,
+      "after": 2142,
+      "added": 194,
+      "removed": 0
+    },
+    {
+      "step": 2000,
+      "before": 2142,
+      "after": 2354,
+      "added": 214,
+      "removed": 2
+    },
+    {
+      "step": 2200,
+      "before": 2354,
+      "after": 2588,
+      "added": 235,
+      "removed": 1
+    },
+    {
+      "step": 2400,
+      "before": 2588,
+      "after": 2846,
+      "added": 258,
+      "removed": 0
+    },
+    {
+      "step": 2600,
+      "before": 2846,
+      "after": 3130,
+      "added": 284,
+      "removed": 0
+    },
+    {
+      "step": 2800,
+      "before": 3130,
+      "after": 3443,
+      "added": 313,
+      "removed": 0
+    },
+    {
+      "step": 3000,
+      "before": 3443,
+      "after": 3787,
+      "added": 344,
+      "removed": 0
+    },
+    {
+      "step": 3200,
+      "before": 3787,
+      "after": 4165,
+      "added": 378,
+      "removed": 0
+    },
+    {
+      "step": 3400,
+      "before": 4165,
+      "after": 4581,
+      "added": 416,
+      "removed": 0
+    }
+  ],
+  "training_plots": false,
+  "scope": "Inherited original training lifecycle plus receipt/validation/plot overhead. HKS sample packing and trace-tape work are included. No camera-render timing claim.",
+  "training_interval_seconds": 206.92469040118158,
+  "loop_setup_and_initial_gates_seconds": 120.72619776241481,
+  "final_loss": 0.01760128140449524,
+  "batch_sequence_sha256": "6728daae9686a2438a3a02eb2b19563bc4f3394de363825eefd936aa2fc83d30",
+  "final_model_sha256": "4a826fdfb4089f6d0eb6db90584c2440d3fb24f73dcaced2cd1a9abbbbec5e18",
+  "final_checkpoint_sha256": "dc881ae769a3ad2a3a7884874f3accedc7d55b6036bf4862929c7e9bac3ea2f0",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.005983741022646427,
+      "psnr_db": 22.230272110776646,
+      "exact_match": false
+    },
+    "trained_backend": {
+      "mse": 0.005768918432295322,
+      "psnr_db": 22.389056015609214,
+      "exact_match": false
+    }
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 363.51622358337045
+}

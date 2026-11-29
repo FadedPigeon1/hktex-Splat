@@ -80,16 +80,21 @@ def stats(samples):
 
 
 def camera(view, resolution=512, path=HERE / "cameras.json"):
-    import numpy as np
-    data = read_json(path)
-    c = dict(data["views"][view])
-    c.update(width=resolution, height=resolution, view=view,
-             projection="perspective", pixel_sampling="center", background="black")
+    record = read_json(path)["views"][view]
     if resolution not in (512, 1024):
         raise ValueError("Comparison resolution must be 512 or 1024")
+    return _camera_from_record(record, view, resolution)
+
+
+def _camera_from_record(record, view, resolution):
+    """Build camera metadata and validate the projection shared by both workflows."""
+    import numpy as np
+
+    c = dict(record, width=resolution, height=resolution, view=view,
+             projection="perspective", pixel_sampling="center", background="black")
     if not 0 < c["fov_y_degrees"] < 180:
         raise ValueError("Invalid FOV")
-    origin, basis = camera_basis(c)
+    _, basis = camera_basis(c)
     if not np.isfinite(basis).all() or not np.allclose(basis.T @ basis, np.eye(3)):
         raise ValueError("Invalid camera basis")
     c["up"] = basis[:, 1].tolist()

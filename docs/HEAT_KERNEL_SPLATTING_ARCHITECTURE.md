@@ -174,7 +174,7 @@ weighting execute inside the emitter; cleanup did not add or substitute a render
 | --- | --- | --- |
 | Command / original initialization | `splatting_script/experiments/compare_backends.py`, `benchmarks/renderer_comparison.py` | `main` → `_execute`; original loader constructs the mesh, model, eigensystem and optimizers. |
 | Visible mesh samples | `hktex_splatting/rendering/mesh_visibility_raster.py`, `fast_raster.py` | `BVHRaster.all_buffers` → `_fast_kernel`; fixed depth winner, face IDs and barycentrics. |
-| Immutable pixel/tile layout | `rendering/heat_kernel_splatting.py`, `triangle_tile_layout.py`, `prepared_geometry.py`, `gpu_dispatch.py` | `TileSurface`, `dispatch`, `PreparedGeometry`, `DeviceDispatchGeometry`; visible face/tile patches and guarded device snapshots. |
+| Immutable pixel/tile layout | `rendering/heat_kernel_splatting.py`, `triangle_tile_layout.py`, `prepared_geometry.py`, `gpu_dispatch.py` | `TileSurface`, `build_triangle_tile_layout`, `PreparedGeometry`, `DeviceDispatchGeometry` build visible face/tile patches and guarded device snapshots. |
 | Source spectral state | `modules/spectral_heat_field.py` | `LiveHeatField.sources`; interpolate source mesh coordinates and four neighboring anisotropy/orientation grids, spectral decay and source self-normalization. |
 | Candidate bounds and ranking | `knn_heat/packed_support.py`, `triangle_kernel_support.py`, `triton/spectral_support_distances.py`, `triton/resident_gpu.py` | `PreparedSupport.__init__`, `FusedResidentSupportGeometry.candidate_rows`; fixed triangle centroids/radii, fresh source distances, small-row selection or bounded tile merging, ascending retained IDs. |
 | Support construction / fallback | `knn_heat/triangle_kernel_support.py`, `triton/resident_gpu.py` | `ResidentSupportGeometry.select`, `FusedResidentSupportGeometry.select`; pack ordered face CSR and allocation counts. |
@@ -252,12 +252,10 @@ Higher derivatives and mesh/camera/visibility gradients retain their existing li
   RGB/support/VJP/optimizer comparisons; it is not a selectable training backend.
 - `splat_autograd.py` retains the generic baseline forward for that independent
   control and the backward inherited by hybrid. Safety and capacity checks remain.
-- `triangle_tile_layout.py` retains only fixed-layout planning and its payload;
-  unused standalone CPU RGB reconstruction was removed.
-- `prepared_geometry.py` initializes fixed layout with empty CSR offsets and IDs.
-  The unused heat/metric placeholder and its `triangle_heat_map.py` module have
-  been removed; actual corner heat and Gram calculations remain in the spectral
-  coefficient modules.
+- `triangle_tile_layout.py` groups visible pixels by triangle and tile.
+  `PreparedGeometry` builds this layout directly from face IDs. The renderer
+  and benchmark reference prepare changing kernel support and tile work on the
+  device. Corner heat and Gram calculations live in the spectral coefficient modules.
 - `full_spectrum_work`, `_torch_splat_responses` and `_splat` form the bounded
   full-spectrum eager oracle used to report candidate omissions and spectral
   response agreement. It is a diagnostic dependency, not the removed standalone

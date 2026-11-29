@@ -1,0 +1,131 @@
+{
+  "status": "COMPLETE",
+  "backend": "native",
+  "initial_identity": {
+    "model": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003",
+    "rng": "dddef5a7dc66d79ba1fbd94666dbb89644fa93f594cb30a8c1eb8560ff258f7a",
+    "sampler": "34c82ff3a00d57043c66bab09323bfb339803d68c2f25f747c39c593a2f1f9c7",
+    "evaluation": "015fb75c5cdebf1c66d45e88a0d7cfd38bfd23304e198853d6a6c4fb2e8edb3d"
+  },
+  "completed_updates": 601,
+  "initialization": {
+    "policy": "shared-kernel-placement",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/custom_hks_smoke_retry_20261120_214905/native_verify/initial.pt",
+    "model_before_sha256": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003",
+    "copied_fields": [],
+    "model_after_sha256": "1c83903bcd3c7dfd0befd69345bda0754a87f4b2ac0b617da004dc586eb0b003"
+  },
+  "original_optimise_call_seconds": 130.68764546886086,
+  "memory": {
+    "allocated_bytes": 4990244352,
+    "reserved_bytes": 5028970496
+  },
+  "final_kernel_count": 2744,
+  "density_parameter_change_steps": [
+    400,
+    500,
+    600
+  ],
+  "density_parameter_replacement_steps": [
+    400,
+    500,
+    600
+  ],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "deb4b54b08c5ce56903dd3be8c1753985ab0e77f0bad98c41f6bec734815f758",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        2744,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        2744
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        2744
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        2744
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        2744
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        2744,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": null,
+  "surface_optimization": null,
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 12.080096047371626,
+    "seed_and_mesh_data_setup": 0.5452912729233503,
+    "sampler_cache_setup": 2.300366759300232e-06,
+    "trainer_model_and_spectral_setup": 3.918629016727209,
+    "controls_provenance_and_final_gpu_wait": 4.233902672305703
+  },
+  "loop_before_receipt_seconds": 89.55512289702892,
+  "initial_receipt_and_gates_seconds": 20.973176151514053,
+  "density_policy": "original",
+  "optimizer_policy": "original",
+  "density_configuration": [],
+  "density_events": [],
+  "training_plots": false,
+  "scope": "Inherited original training lifecycle plus receipt/validation/plot overhead. HKS sample packing and trace-tape work are included. No camera-render timing claim.",
+  "training_interval_seconds": 20.159286435693502,
+  "loop_setup_and_initial_gates_seconds": 110.52835940942168,
+  "final_loss": 0.022759703919291496,
+  "batch_sequence_sha256": "94e56512cb625e45731c70df382e6c9b865217535ca6c76c7bf8fbe90995c4f9",
+  "final_model_sha256": "f1f1fd107c54b2582afa7fedd64cb10be8a27dace0dff394ace24bfc89a7e2c6",
+  "final_checkpoint_sha256": "6483122e0c09dae6932a6cb5d1e31007c0df9dd424eec2c9dabbf996e4fcf264",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.010226705111563206,
+      "psnr_db": 19.90264266811522,
+      "exact_match": false
+    },
+    "trained_backend": {
+      "mse": 0.010226705111563206,
+      "psnr_db": 19.90264266811522,
+      "exact_match": false
+    }
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 160.40171646885574
+}

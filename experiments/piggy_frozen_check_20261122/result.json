@@ -1,0 +1,50 @@
+{
+  "scope": "Frozen trained models, strict HKS GPU/eager VJP diagnostic and visual export; no optimizer update, resume or timing claim",
+  "backends": {
+    "native": {
+      "kernel_count": 816,
+      "loaded_model_hash_verified": true,
+      "views": {
+        "heldout_left": {
+          "mse": 0.0006123201455920935,
+          "psnr_db": 32.13021451856845,
+          "matches_saved_evaluation": true,
+          "pixels": 1148
+        },
+        "heldout_right": {
+          "mse": 0.0014426910784095526,
+          "psnr_db": 28.408266538719364,
+          "matches_saved_evaluation": true,
+          "pixels": 943
+        }
+      },
+      "parameters_unchanged": true
+    },
+    "hybrid": {
+      "kernel_count": 808,
+      "loaded_model_hash_verified": true,
+      "views": {
+        "heldout_left": {
+          "mse": 0.0009901999728754163,
+          "psnr_db": 30.042770899011792,
+          "matches_saved_evaluation": true,
+          "pixels": 1148
+        },
+        "heldout_right": {
+          "mse": 0.0014262605691328645,
+          "psnr_db": 28.45801124274641,
+          "matches_saved_evaluation": true,
+          "pixels": 943
+        }
+      },
+      "gpu_operator_checks_passed": true,
+      "strict_native_equivalence": false,
+      "approximation_accepted": true,
+      "parameters_unchanged": true
+    }
+  },
+  "status": "PASSED",
+  "sources_unchanged": true,
+  "no_training_updates": true,
+  "display": "Linear radiance converted to sRGB and clipped for PNG only; no tone mapping, shadows or scene reflections"
+}

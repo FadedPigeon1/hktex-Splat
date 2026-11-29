@@ -60,19 +60,3 @@ class DeviceDispatch:
     def record_origin(self, start):
         if start != 0: raise ValueError('Device dispatch currently supports one batch')
         return 0
-
-    def batches(self, max_records):
-        if max_records < self.tile_size**2 or self.fragments > max_records:
-            raise ValueError('Device dispatch requires one bounded record batch')
-        if len(self.entries): yield 0, len(self.entries)
-
-    def records(self, start, end):
-        """Debug/reference adapter only; training never downloads these arrays."""
-        if start == end:
-            return np.empty(0, np.int32), np.empty(0, np.int32)
-        from hktex_splatting.rendering.triangle_tile_layout import Dispatch
-        g = self.geometry._layout
-        plan = Dispatch(g.pixels, g.patch_offsets, g.patch_faces, g.patch_tiles,
-                        self.entries.cpu().numpy(), self.patches.cpu().numpy(),
-                        self.record_offsets.cpu().numpy(), g.shape, g.tile_size)
-        return plan.records(start, end)

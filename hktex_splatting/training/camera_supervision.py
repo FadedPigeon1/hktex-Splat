@@ -1,12 +1,14 @@
-"""Rasterize fresh fixed-mesh camera frames for the adaptive HKTex/HKS loop.
+"""Build camera-space targets for HKTex and HKS training and evaluation.
 
-Targets are texture RGB or explicitly configured linear lit RGB. Camera frames replace the UV
-importance pool; model, kernel motion, density callbacks and loss remain live.
+CameraSupervision rasterizes the fixed mesh, samples target RGB at visible
+pixels and optionally applies lighting. validation_subset preserves pixel
+locations when a correctness check uses only part of a frame.
 """
 import time
 import json
 import hashlib
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import torch
 
@@ -16,42 +18,54 @@ def cpu_array(value):
 
 
 class CameraSupervision(torch.utils.data.IterableDataset):
+    """Cycle through camera views and yield visible points with their target colors."""
+
     def __init__(self, original, resolution, views=('top','side','three_quarter','logo_closeup'),
                  *, target_backend='cpu', target_sampler=None, max_texture_bytes=512*1024**2,
                  visibility='fresh', visibility_cache_bytes=64*1024**2,
-                 raster_backend='cpu', raster_near=.01, lighting=None, camera_path=None):
+                 raster_backend='cpu', raster_near=.01, lighting=None, camera_path=None,
+                 fused_raster_io=False):
         super().__init__()
-        from hktex_splatting.rendering.mesh_visibility_raster import BVHRaster
         from hktex_splatting.rendering.cameras import cameras
         self.original, self.cfg, self.tex_img = original, original.cfg, original.tex_img
         self.mesh = original.mesh
-        self.target_mesh = self.mesh.copy()
-        self.target_mesh.original_uv = cpu_array(original.uv).copy()
-        self.target_mesh.original_faces = cpu_array(original.tex_faces).copy()
+
+        if target_backend not in ('cpu', 'gpu'):
+            raise ValueError('Unknown target sampling backend')
+        self.target_backend = target_backend
+        self.target_sampler = target_sampler
+        self.target_mesh = None
+        # Held-out GPU cameras share the training sampler's fixed texture data.
+        if target_backend == 'cpu' or target_sampler is None:
+            self.target_mesh = self.mesh.copy()
+            self.target_mesh.original_uv = cpu_array(original.uv).copy()
+            self.target_mesh.original_faces = cpu_array(original.tex_faces).copy()
+        if target_backend == 'gpu' and target_sampler is None:
+            from hktex_splatting.training.target_texture import TargetTexture
+            self.target_sampler = TargetTexture(self.target_mesh, device='cuda', max_bytes=max_texture_bytes)
+
         self.lighting = dict(lighting or {'mode': 'none'})
         self._lighting_normals = {}
         if self.lighting['mode'] != 'none':
             corners = np.asarray(self.mesh.vertices)[np.asarray(self.mesh.faces)]
             normals = np.cross(corners[:, 1]-corners[:, 0], corners[:, 2]-corners[:, 0])
             self._face_normals = (normals/np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)).astype(np.float32)
-        if target_backend not in ('cpu','gpu'): raise ValueError('Unknown target sampling backend')
-        self.target_backend = target_backend
-        self.target_sampler = target_sampler
-        if target_backend == 'gpu' and self.target_sampler is None:
-            from hktex_splatting.training.target_texture import TargetTexture
-            self.target_sampler = TargetTexture(self.target_mesh,device='cuda',max_bytes=max_texture_bytes)
-        self.raster_backend,self.raster_near=raster_backend,raster_near
+        self.raster_backend, self.raster_near = raster_backend, raster_near
         if raster_backend == 'nvdiffrast':
             if visibility != 'fresh' or target_backend != 'gpu':
                 raise ValueError('GPU raster requires fresh visibility and GPU targets')
-            from hktex_splatting.rendering.cuda_mesh_raster import CudaMeshRaster
-            self.raster=CudaMeshRaster(self.mesh.vertices,self.mesh.faces,near=raster_near)
-            self.device_vertices=self.raster.vertices
-            self.device_faces=self.raster.faces.long()
+            from hktex_splatting.rendering.cuda_mesh_raster import CudaMeshRaster, HksCudaMeshRaster
+            raster_class = HksCudaMeshRaster if fused_raster_io else CudaMeshRaster
+            self.raster = raster_class(self.mesh.vertices, self.mesh.faces, near=raster_near)
+            self.device_vertices = self.raster.vertices
+            self.device_faces = self.raster.faces.long()
         elif raster_backend == 'cpu':
+            from hktex_splatting.rendering.mesh_visibility_raster import BVHRaster
+
             self.raster = BVHRaster(np.asarray(self.mesh.vertices), np.asarray(self.mesh.faces))
-        else:raise ValueError('Unknown camera raster backend')
-        self.cameras = {name: dict(c, width=resolution, height=resolution) for name,c in cameras(path=camera_path).items()}
+        else:
+            raise ValueError('Unknown camera raster backend')
+        self.cameras = cameras(path=camera_path, resolution=resolution)
         self.views = views
         if visibility not in ('fresh','reuse') or visibility_cache_bytes < 1:
             raise ValueError('Invalid visibility policy/budget')
@@ -59,16 +73,30 @@ class CameraSupervision(torch.utils.data.IterableDataset):
         self._visibility = OrderedDict()
         self._fixed_vertices = np.asarray(self.mesh.vertices).copy()
         self._fixed_faces = np.asarray(self.mesh.faces).copy()
+        self._mesh_check_worker = ThreadPoolExecutor(max_workers=1) if (
+            raster_backend == 'nvdiffrast' and fused_raster_io) else None
         self.raster_calls = self.visibility_hits = self.visibility_invalidations = 0
         self.visibility_bytes = 0
         self.frames = 0
         self.raster_seconds = self.target_seconds = 0.
 
+    def _check_fixed_mesh(self):
+        vertices, faces = self.mesh.vertices, self.mesh.faces
+        if self._mesh_check_worker is None:
+            valid = np.array_equal(vertices, self._fixed_vertices) and np.array_equal(faces, self._fixed_faces)
+        else:
+            # Both NumPy comparisons run on read-only inputs. The worker only
+            # reads the CPU mesh and never interacts with CUDA.
+            vertex_check = self._mesh_check_worker.submit(np.array_equal, vertices, self._fixed_vertices)
+            valid_faces = np.array_equal(faces, self._fixed_faces)
+            valid = vertex_check.result() and valid_faces
+        if not valid:
+            raise ValueError('Fixed raster mesh changed; rebuild the camera dataset')
+
     def visibility_buffers(self, name):
         """Rasterize fresh frames, or explicitly reuse immutable CPU view buffers."""
-        if (not np.array_equal(self.mesh.vertices,self._fixed_vertices) or
-                not np.array_equal(self.mesh.faces,self._fixed_faces)):
-            raise ValueError('Fixed raster mesh changed; rebuild the camera dataset')
+        if self._mesh_check_worker is None:
+            self._check_fixed_mesh()
         signature = json.dumps(self.cameras[name],sort_keys=True,allow_nan=False)
         existing = self._visibility.get(name)
         if self.visibility == 'reuse' and existing is not None:
@@ -82,9 +110,14 @@ class CameraSupervision(torch.utils.data.IterableDataset):
             self.visibility_invalidations += 1
         start = time.perf_counter()
         if self.raster_backend == 'nvdiffrast':
-            ids,bary,_=self.raster.buffers(self.cameras[name])
+            ids, bary, _ = self.raster.buffers(self.cameras[name], include_depth=False)
         else:_, _, _, ids, bary = self.raster.all_buffers(self.cameras[name])
-        self.raster_seconds += time.perf_counter()-start
+        raster_elapsed = time.perf_counter() - start
+        if self._mesh_check_worker is not None:
+            # CUDA reads its own fixed snapshot. Check the CPU source before
+            # publishing the frame, while device work can proceed.
+            self._check_fixed_mesh()
+        self.raster_seconds += raster_elapsed
         self.raster_calls += 1
         key = None
         if self.visibility == 'reuse':
@@ -119,38 +152,47 @@ class CameraSupervision(torch.utils.data.IterableDataset):
         return batch
 
     def __iter__(self):
-        from hktex_splatting.rendering.reference_mesh import texture_sample
+        if self.target_backend == 'cpu':
+            from hktex_splatting.rendering.reference_mesh import texture_sample
+
         index = 0
         while True:
-            name = self.views[index % len(self.views)]; index += 1
-            ids,bary,key = self.visibility_buffers(name)
+            name = self.views[index % len(self.views)]
+            index += 1
+            ids, bary, key = self.visibility_buffers(name)
             start = time.perf_counter()
             if self.raster_backend == 'nvdiffrast':
-                pixels=torch.where(ids.flatten()>=0)[0]
-                if not len(pixels):raise ValueError('Camera frame has no visible mesh pixels')
-                fi=ids.flatten()[pixels];bc=bary.reshape(-1,3)[pixels]
-                colour=self.target_sampler.sample_device(fi,bc)
-                pos=(self.device_vertices[self.device_faces[fi]]*bc[:,:,None]).sum(1)
-                self.target_seconds+=time.perf_counter()-start;self.frames+=1
-                yield self.shade_target(dict(pos=pos,face_id=fi,bary=bc,colour=colour,
-                    _camera_ids=ids,_camera_bary=bary,_camera_pixels=pixels,_camera_device=True,
-                    _camera_frame=dict(view=name,index=index,camera=self.cameras[name].copy())), name)
-                continue
-            rgb = None
-            if self.target_backend == 'cpu': rgb, _ = texture_sample(self.target_mesh, ids, bary, 'nearest')
-            mask = ids >= 0
-            if not mask.any(): raise ValueError('Camera frame has no visible mesh pixels')
-            fi = ids[mask].astype(np.int64)
-            bc = bary[mask].astype(np.float32)
-            colour = (torch.tensor(rgb[mask]) if self.target_backend == 'cpu' else
-                      self.target_sampler.sample(fi,bary[mask]))
-            pos = (np.asarray(self.mesh.vertices)[np.asarray(self.mesh.faces)[fi]]*bc[:,:,None]).sum(1)
-            self.target_seconds += time.perf_counter()-start
+                flat_ids = ids.flatten()
+                pixels = torch.where(flat_ids >= 0)[0]
+                if not len(pixels):
+                    raise ValueError('Camera frame has no visible mesh pixels')
+                fi = flat_ids[pixels]
+                bc = bary.reshape(-1, 3)[pixels]
+                colour = self.target_sampler.sample_device(fi, bc)
+                pos = (self.device_vertices[self.device_faces[fi]] * bc[:, :, None]).sum(1)
+                self.target_seconds += time.perf_counter() - start
+                batch = dict(pos=pos, face_id=fi, bary=bc, colour=colour,
+                    _camera_ids=ids, _camera_bary=bary, _camera_pixels=pixels, _camera_device=True,
+                    _camera_frame=dict(view=name, index=index, camera=self.cameras[name].copy()))
+            else:
+                mask = ids >= 0
+                if not mask.any():
+                    raise ValueError('Camera frame has no visible mesh pixels')
+                fi = ids[mask].astype(np.int64)
+                visible_bary = bary[mask]
+                bc = visible_bary.astype(np.float32)
+                if self.target_backend == 'cpu':
+                    rgb, _ = texture_sample(self.target_mesh, ids, bary, 'nearest')
+                    colour = torch.tensor(rgb[mask])
+                else:
+                    colour = self.target_sampler.sample(fi, visible_bary)
+                pos = (np.asarray(self.mesh.vertices)[np.asarray(self.mesh.faces)[fi]] * bc[:, :, None]).sum(1)
+                self.target_seconds += time.perf_counter() - start
+                batch = dict(pos=torch.tensor(pos, dtype=torch.float32), face_id=torch.tensor(fi),
+                    bary=torch.tensor(bc), colour=colour, _camera_ids=ids.copy(), _camera_bary=bary.copy())
+                if key is not None:
+                    batch['_camera_key'] = key
             self.frames += 1
-            batch = dict(pos=torch.tensor(pos,dtype=torch.float32), face_id=torch.tensor(fi),
-                bary=torch.tensor(bc), colour=colour,
-                _camera_ids=ids.copy(), _camera_bary=bary.copy())
-            if key is not None: batch['_camera_key'] = key
             yield self.shade_target(batch, name)
 
 

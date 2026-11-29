@@ -86,15 +86,11 @@ def reconstruct(STATE_ENTRY,STATE_WEIGHT,KERNELS,COLORS,BASE,FACE_IDS,RGB,
         tl.store(RGB+pixel*3+c,tl.where(foreground,tl.minimum(tl.maximum(value,0.),1.),0.))
 
 
-@triton.jit(do_not_specialize=["PAIRS"], do_not_specialize_on_alignment=["PAIRS"])
-def reconstruct_backward(SE, SW, KERNELS, COLORS, BASE, IDS, GRAD,
-                         GW, GC, GB, PAIRS, S: tl.constexpr,
-                         NEED_COLORS: tl.constexpr, NEED_BASE: tl.constexpr,
-                         NEED_WEIGHT: tl.constexpr):
-    p = tl.program_id(0)
-    lane = tl.arange(0, S)
-    entry = tl.load(SE+p*S+lane)
-    w = tl.load(SW+p*S+lane)
+@triton.jit
+def reconstruction_adjoint(p, entry, w, KERNELS, COLORS, BASE, IDS, GRAD,
+                           GC, GB, PAIRS, S: tl.constexpr,
+                           NEED_COLORS: tl.constexpr, NEED_BASE: tl.constexpr,
+                           NEED_WEIGHT: tl.constexpr):
     valid = (entry >= 0) & (entry < PAIRS) & (w > 0)
     k = tl.load(KERNELS+entry, valid, 0)
     total = tl.sum(w, 0)
@@ -113,20 +109,15 @@ def reconstruct_backward(SE, SW, KERNELS, COLORS, BASE, IDS, GRAD,
             tl.atomic_add(GC+k*3+c, g*w/den, valid)
         if NEED_WEIGHT:
             dw += g*(color/den-tl.where(total >= 1., numerator/(den*den), 0.))
-    if NEED_WEIGHT:
-        tl.store(GW+p*S+lane, tl.where(valid, dw, 0.))
+    return tl.where(valid, dw, 0.)
 
 
-@triton.jit(do_not_specialize=["PAIRS"], do_not_specialize_on_alignment=["PAIRS"])
-def emit_backward(SE, GW, BARY, KERNELS, HEAT, METRIC, EPS, SHARP,
-                  GH, GM, GE, GS, PAIRS, S: tl.constexpr,
-                  SIGMA: tl.constexpr, DIST_EPS: tl.constexpr, POWER: tl.constexpr,
-                  NEED_HEAT: tl.constexpr, NEED_METRIC: tl.constexpr,
-                  NEED_EPS: tl.constexpr, NEED_SHARP: tl.constexpr):
-    p = tl.program_id(0)
-    lane = tl.arange(0, S)
-    entry = tl.load(SE+p*S+lane)
-    upstream = tl.load(GW+p*S+lane)
+@triton.jit
+def emission_adjoint(p, entry, upstream, BARY, KERNELS, HEAT, METRIC, EPS, SHARP,
+                     GH, GM, GE, GS, PAIRS,
+                     SIGMA: tl.constexpr, DIST_EPS: tl.constexpr,
+                     NEED_HEAT: tl.constexpr, NEED_METRIC: tl.constexpr,
+                     NEED_EPS: tl.constexpr, NEED_SHARP: tl.constexpr):
     valid = (entry >= 0) & (entry < PAIRS) & (upstream != 0.)
     k = tl.load(KERNELS+entry, valid, 0)
     b0 = tl.load(BARY+p*3)
@@ -178,3 +169,52 @@ def emit_backward(SE, GW, BARY, KERNELS, HEAT, METRIC, EPS, SHARP,
     if NEED_SHARP:
         tl.atomic_add(GS+k, ds, valid)
 
+
+@triton.jit(do_not_specialize=["PAIRS"], do_not_specialize_on_alignment=["PAIRS"])
+def reconstruct_backward(SE, SW, KERNELS, COLORS, BASE, IDS, GRAD,
+                         GW, GC, GB, PAIRS, S: tl.constexpr,
+                         NEED_COLORS: tl.constexpr, NEED_BASE: tl.constexpr,
+                         NEED_WEIGHT: tl.constexpr):
+    p = tl.program_id(0)
+    lane = tl.arange(0, S)
+    entry = tl.load(SE+p*S+lane)
+    w = tl.load(SW+p*S+lane)
+    dw = reconstruction_adjoint(p, entry, w, KERNELS, COLORS, BASE, IDS, GRAD,
+                                GC, GB, PAIRS, S, NEED_COLORS, NEED_BASE, NEED_WEIGHT)
+    if NEED_WEIGHT:
+        tl.store(GW+p*S+lane, dw)
+
+
+@triton.jit(do_not_specialize=["PAIRS"], do_not_specialize_on_alignment=["PAIRS"])
+def emit_backward(SE, GW, BARY, KERNELS, HEAT, METRIC, EPS, SHARP,
+                  GH, GM, GE, GS, PAIRS, S: tl.constexpr,
+                  SIGMA: tl.constexpr, DIST_EPS: tl.constexpr, POWER: tl.constexpr,
+                  NEED_HEAT: tl.constexpr, NEED_METRIC: tl.constexpr,
+                  NEED_EPS: tl.constexpr, NEED_SHARP: tl.constexpr):
+    p = tl.program_id(0)
+    lane = tl.arange(0, S)
+    entry = tl.load(SE+p*S+lane)
+    dw = tl.load(GW+p*S+lane)
+    emission_adjoint(p, entry, dw, BARY, KERNELS, HEAT, METRIC, EPS, SHARP,
+                     GH, GM, GE, GS, PAIRS, SIGMA, DIST_EPS,
+                     NEED_HEAT, NEED_METRIC, NEED_EPS, NEED_SHARP)
+
+
+@triton.jit(do_not_specialize=["PAIRS"], do_not_specialize_on_alignment=["PAIRS"])
+def splat_backward(SE, SW, BARY, KERNELS, HEAT, METRIC, EPS, SHARP, COLORS, BASE,
+                   IDS, GRAD, GH, GM, GE, GS, GC, GB, PAIRS, S: tl.constexpr,
+                   SIGMA: tl.constexpr, DIST_EPS: tl.constexpr,
+                   NEED_HEAT: tl.constexpr, NEED_METRIC: tl.constexpr,
+                   NEED_EPS: tl.constexpr, NEED_SHARP: tl.constexpr,
+                   NEED_COLORS: tl.constexpr, NEED_BASE: tl.constexpr):
+    p = tl.program_id(0)
+    lane = tl.arange(0, S)
+    entry = tl.load(SE+p*S+lane)
+    w = tl.load(SW+p*S+lane)
+    need_weight: tl.constexpr = NEED_HEAT or NEED_METRIC or NEED_EPS or NEED_SHARP
+    dw = reconstruction_adjoint(p, entry, w, KERNELS, COLORS, BASE, IDS, GRAD,
+                                GC, GB, PAIRS, S, NEED_COLORS, NEED_BASE, need_weight)
+    if need_weight:
+        emission_adjoint(p, entry, dw, BARY, KERNELS, HEAT, METRIC, EPS, SHARP,
+                         GH, GM, GE, GS, PAIRS, SIGMA, DIST_EPS,
+                         NEED_HEAT, NEED_METRIC, NEED_EPS, NEED_SHARP)

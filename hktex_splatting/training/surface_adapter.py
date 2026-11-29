@@ -217,7 +217,8 @@ def surface_forward(trainer, data, *, trace=False, coefficient_backend='triton',
             grid, inverse = prepare_sample_grid(data['face_id'].detach().cpu().numpy(),
                 data['bary'].detach().cpu().numpy(), grouped=optimized)
         if not direct and not camera: ids, bary = grid
-        field = LiveHeatField(trainer, coefficient_backend=coefficient_backend, support_selector='fused')
+        field = LiveHeatField(trainer, coefficient_backend=coefficient_backend,
+                              support_selector='fused', profile=profiler or False)
         if not reference_adapter and validation_candidates is None:
             field.prepared_source_geometry = trainer.__dict__.pop('_hks_prepared_source_geometry', None)
         field.validation_candidates=validation_candidates

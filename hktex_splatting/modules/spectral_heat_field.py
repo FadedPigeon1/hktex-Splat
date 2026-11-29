@@ -1,7 +1,9 @@
-"""Learned source state and differentiable three-corner spectral coefficients.
+"""Prepare the live heat-kernel field for each HKS forward.
 
-Rendering/training source preparation; the mesh and eigensystem stay fixed.
-Main API: LiveHeatField, SourceState."""
+LiveHeatField reads the current kernel parameters from the HKTex model and
+uses the fixed spectral archive to prepare source state and triangle-corner
+coefficients. It also provides the eager and resident benchmark references.
+"""
 from dataclasses import dataclass
 from contextlib import nullcontext
 import numpy as np
@@ -38,7 +40,7 @@ class LiveHeatField:
         if support_selector not in ('legacy', 'fused'):
             raise ValueError('Unknown support selector')
         self.support_selector = support_selector
-        self.last_support_stats={}
+        self.last_support_stats = {}
         from hktex_splatting.knn_heat.triangle_kernel_support import KernelSurfaceSupport
         options=getattr(trainer,'surface_options',{})
         hops=options.get('surface_support_hops',8)
@@ -62,29 +64,30 @@ class LiveHeatField:
             return selector(self.mesh.faces, self.eigen._iso_embeddings, face_ids,
                             self.model.cfg.knn_outer_k, face_chunk, self.profile)
 
-    def sources(self, diffusion_time=None, *, backend=None):
-        """Refresh differentiable source state; eager remains the independent oracle."""
-        m, e, mesh = self.model, self.eigen, self.mesh
+    def _source_geometry(self):
+        """Consume prepared geometry once, rebuilding it if its inputs changed."""
+        locations = self.model.kernel_locations
+        face_ids = self.model.kernel_face_ids
         prepared = getattr(self, 'prepared_source_geometry', None)
         self.prepared_source_geometry = None
-        if (prepared is not None and prepared[2] is m.kernel_locations and
-                prepared[3] == m.kernel_locations._version and prepared[4] is m.kernel_face_ids and
-                prepared[5] == m.kernel_face_ids._version and prepared[6] == torch.is_grad_enabled()):
+        if (prepared is not None and prepared[2] is locations
+                and prepared[3] == locations._version and prepared[4] is face_ids
+                and prepared[5] == face_ids._version and prepared[6] == torch.is_grad_enabled()):
             vertices, bary = prepared[:2]
-            vertices = vertices.long()
-        else:
-            vertices = mesh.get_face_vertices(m.kernel_face_ids).long()
-            bary = mesh.cartesian_to_barycentric(m.kernel_locations, vertices)
+            return vertices.long(), bary
+        vertices = self.mesh.get_face_vertices(face_ids).long()
+        return vertices, self.mesh.cartesian_to_barycentric(locations, vertices)
+
+    def sources(self, diffusion_time=None, *, backend=None):
+        """Refresh differentiable source state; eager remains the independent oracle."""
+        m, e = self.model, self.eigen
+        vertices, bary = self._source_geometry()
         # Native GeodesicOpt optionally reads detached barycentric metadata
-        # from the location Parameter. Refresh it just as prepare_kernels does
-        # the live bary tensor below remains connected to the learned location.
+        # from the location parameter. Keep the live barycentrics for autograd.
         if hasattr(m, 'save_barycentric_locations'):
             m.save_barycentric_locations(bary)
-        if self.kernel_surface_support.domain == 'spectral':
-            # Canonical native interpolation for discrete selection only.
-            # Coefficient/source adjoints keep the existing fused/eager graph.
-            with torch.no_grad():
-                self.selection_embedding = (e._iso_embeddings[vertices]*bary[:, :, None]).sum(1)
+        needs_selection = (self.kernel_surface_support.domain == 'spectral'
+                           and getattr(self, 'validation_candidates', None) is None)
         cfg = e.cfg
         backend = self.coefficient_backend if backend is None else backend
         # Preserve extended time overrides accepted by the original formula.
@@ -108,31 +111,41 @@ class LiveHeatField:
                 e._smp_coords_angle, e._smp_coords_scale, m.angles, m.anisotropies,
                 abs_sin=cfg.grid_abs_sin, scale_map=cfg.grid_scale_map,
                 grid_layout=e.GRID_CONFIGURATION, eps=cfg.grid_eps, clamp_unit=cfg.grid_clamp_unit)
+        t = m.diff_times if diffusion_time is None else diffusion_time
         if backend == 'triton':
             from hktex_splatting.modules.spectral_heat_coefficients import fused_source_state
-            t = m.diff_times if diffusion_time is None else diffusion_time
+            if needs_selection:
+                # Keep canonical Torch rounding at the discrete KNN cutoff.
+                with torch.no_grad():
+                    self.selection_embedding = self._interpolate_embedding(vertices, bary)
             t = t.reshape(-1).expand(len(vertices))
-            decay, phi, normalizer, embedding = fused_source_state(vertices, bary, gi, gw, t, e)
+            decay, phi, normalizer, embedding = fused_source_state(vertices, bary, gi, gw, t, e,
+                                                                    profile=self.profile)
             return SourceState(gi, gw, decay, phi, normalizer, embedding)
         if backend != 'eager':
             raise ValueError('Unknown source preparation backend')
         vals, phi = e.knn_gather.gather_src(gi, gw, vertices, bary,
                                             e._eigen_val_knn, e._eigen_vec_knn)
-        t = m.diff_times if diffusion_time is None else diffusion_time
         if t.ndim == 1:
             t = t[:, None]
         decay = torch.exp(-vals*t)
         normalizer = (decay*phi*phi).sum(-1)+e.knn_heat.config.eps
-        embedding = (e._iso_embeddings[vertices]*bary[:, :, None]).sum(1)
+        embedding = self._interpolate_embedding(vertices, bary)
+        if needs_selection:
+            self.selection_embedding = embedding.detach()
         return SourceState(gi, gw, decay, phi, normalizer, embedding)
+
+    def _interpolate_embedding(self, vertices, bary):
+        return (self.eigen._iso_embeddings[vertices] * bary[:, :, None]).sum(1)
 
     def _chunk(self, vertices, kernels, gi, gw, decay, phi, normalizer, source):
         # Contract the four-grid spectral mixture at each triangle corner.
         # Streaming the three corners bounds the large [pairs,4,modes] gather.
         e = self.eigen
         heat = []
+        grid_ids = gi[kernels]
         for i in range(3):
-            raw = e._eigen_vec_knn[gi[kernels], vertices[:, i, None]]
+            raw = e._eigen_vec_knn[grid_ids, vertices[:, i, None]]
             mixed = (raw*gw[kernels, :, None]).sum(1)
             heat.append((decay[kernels]*mixed*phi[kernels]).sum(-1)/normalizer[kernels])
         delta = e._iso_embeddings[vertices].double()-source[kernels, None, :].double()
@@ -165,8 +178,9 @@ class LiveHeatField:
             return state.phi.new_empty((0, 3)), state.phi.new_empty((0, 6))
         if self.coefficient_backend == 'triton':
             from hktex_splatting.modules.spectral_heat_coefficients import fused_coefficients
-            with torch.profiler.record_function('spectral::fused_coefficients'):
-                return fused_coefficients(vertices, kernels, state, self.eigen,layout=getattr(self,'coefficient_layout','serial'))
+            with torch.profiler.record_function('spectral::fused_coefficients') if self.profile else nullcontext():
+                return fused_coefficients(vertices, kernels, state, self.eigen,
+                    layout=getattr(self,'coefficient_layout','serial'), profile=self.profile)
         hs, ms = [], []
         for begin in range(0, len(kernels), self.pair_chunk):
             sl = slice(begin, begin+self.pair_chunk)
@@ -183,8 +197,6 @@ class LiveHeatField:
                 h, g = self._chunk(*args)
             hs.append(h)
             ms.append(g)
-        if not hs:
-            return state.phi.new_empty((0, 3)), state.phi.new_empty((0, 6))
         return torch.cat(hs), torch.cat(ms)
 
     @torch.no_grad()

@@ -1,18 +1,21 @@
-"""Share fixed dispatch geometry and live triangle coefficient topology with Heat-Kernel Splatting.
+"""Prepare coefficient indices and reference dispatch for HKS.
 
-The baseline scene builder is retained only for benchmark RGB/gradient/optimizer gates.
-The historical filename and Resident* class names are compatibility identifiers
-for shared GPU geometry/topology and the internal triangle reference. The main
-renderer is Heat-Kernel Splatting in heat_kernel_splatting.py.
-Main API: ResidentDispatchGeometry, ResidentTopology, build_scene."""
+ResidentTopology maps each supported kernel–triangle pair to the triangle's
+three vertex IDs. ResidentDispatchGeometry holds face/tile counts for the
+fixed layout. The benchmark reference uses build_scene to assemble its
+tile work from the same ordered support.
+"""
+
 import torch
 import triton
+
 from hktex_splatting.rendering.gpu_dispatch import DeviceDispatchGeometry, DeviceDispatch
 from hktex_splatting.rendering.splat_autograd import PreparedScene
 from hktex_splatting.knn_heat.triangle_kernel_support import (
     check_sizes,
     _scope,
 )
+
 
 class ResidentDispatchGeometry(DeviceDispatchGeometry):
     """Cache fixed GPU triangle layout shared by HKS and its validation reference."""
@@ -30,7 +33,8 @@ class ResidentDispatchGeometry(DeviceDispatchGeometry):
 
     @property
     def device_bytes(self):
-        return super().device_bytes+self.pixel_counts_device.numel()*self.pixel_counts_device.element_size()
+        counts = self.pixel_counts_device
+        return super().device_bytes + counts.numel() * counts.element_size()
 
 
 class ResidentTopology:
@@ -39,7 +43,9 @@ class ResidentTopology:
         self.support, self.mesh, self.embedding = support, mesh, embedding
         self.scene_kernels = support.kernels
         self.coefficient_kernels = support.kernels.long()
-        self.vertices = mesh.faces[support.entry_faces.long()].long()
+        # index_select consumes the packed int32 face IDs directly. Retain
+        # int64 vertex IDs for addressing the spectral archive in the kernels.
+        self.vertices = mesh.faces.index_select(0, support.entry_faces).long()
         self._fixed = (mesh.faces, mesh.verts, embedding)
         self._fixed_versions = tuple(t._version for t in self._fixed)
         self._buffers = (support.counts, support.offsets, support.kernels, support.entry_faces,
@@ -53,6 +59,8 @@ class ResidentTopology:
                 requested.type == self.scene_kernels.device.type and
                 (requested.index is None or requested == self.scene_kernels.device) and
                 mesh.faces is self._fixed[0] and mesh.verts is self._fixed[1] and
+                self.scene_kernels is mapping.kernels and
+                self.coefficient_kernels is self._buffers[-2] and self.vertices is self._buffers[-1] and
                 tuple(t._version for t in self._fixed) == self._fixed_versions and
                 tuple(t._version for t in self._buffers) == self._versions)
 
@@ -64,6 +72,7 @@ class ResidentTopology:
 @torch.no_grad()
 def build_scene(support, geometry, mesh, embedding, *, max_records=1048576,
                 max_dispatch_bytes=512*1024**2, renderer='baseline', profile=False):
+    """Build the reference renderer's tile records in stable kernel/face order."""
     if renderer != 'baseline':
         raise ValueError('Unknown resident renderer')
     fixed = geometry.geometry
@@ -78,14 +87,16 @@ def build_scene(support, geometry, mesh, embedding, *, max_records=1048576,
     with _scope(profile, 'stable_kernel_face_order'):
         # CSR is face-major with ascending IDs. Stable sort matches (kernel,face).
         order = torch.argsort(support.kernels, stable=True)
-        ordered_faces = support.entry_faces[order].long()
+        ordered_faces = support.entry_faces.index_select(0, order)
     with _scope(profile, 'task_expansion_and_scan'):
-        repetitions = geometry.face_counts[ordered_faces]
+        repetitions = geometry.face_counts.index_select(0, ordered_faces)
         prefix = repetitions.cumsum(0)-repetitions
         entries = torch.repeat_interleave(order.to(torch.int32), repetitions, output_size=support.tasks)
-        patches = (torch.repeat_interleave(geometry.face_starts[ordered_faces]-prefix,
+        patch_starts = geometry.face_starts.index_select(0, ordered_faces)
+        patches = (torch.repeat_interleave(patch_starts - prefix,
                    repetitions, output_size=support.tasks)+torch.arange(support.tasks, device=entries.device)).int()
-        offsets = torch.cat((repetitions.new_zeros(1), geometry.lengths[patches.long()].cumsum(0)))
+        patch_lengths = geometry.lengths.index_select(0, patches)
+        offsets = torch.cat((repetitions.new_zeros(1), patch_lengths.cumsum(0)))
         topology = ResidentTopology(support, mesh, embedding)
     plan = DeviceDispatch(entries, patches, offsets, fixed, support.fragments)
     # Immutable foreground union is safe even for faces with zero support.

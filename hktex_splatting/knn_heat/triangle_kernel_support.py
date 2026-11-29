@@ -1,10 +1,14 @@
-"""Kernel-centric mesh support and retained spectral-selection reference utilities.
+"""Build ordered kernel–triangle support for HKS and resident benchmarks.
 
-KernelSurfaceSupport builds fresh ordered CSR from source-face graph neighborhoods
-or opt-in global spectral pixel KNN. ResidentSupportGeometry/FusedResidentSupportGeometry keep
-legacy spectral selection and safe fallback for internal reference workflows.
-No learned heat or coefficients are retained by fixed topology lookup tables.
-Main API: KernelSurfaceSupport, DeviceSupport."""
+KernelSurfaceSupport provides the two HKS policies. Spectral support finds
+each visible pixel's nearest sources and combines their IDs by triangle.
+Graph support walks mesh edges from each source triangle, then intersects
+the reached faces with visibility. Both return a face-major sparse mapping
+for corner evaluation and splatting.
+
+The resident selectors below provide triangle-bound search and independent
+comparison paths for benchmarks and correctness checks.
+"""
 from contextlib import nullcontext
 from dataclasses import dataclass
 import numpy as np
@@ -34,7 +38,7 @@ class KernelSurfaceSupport:
             self.adjacency = faces.new_empty((0, 0))
             self._adjacency, self._adjacency_version = self.adjacency, self.adjacency._version
             self.hop_neighbors = self._hop_neighbors = None
-            self._hop_version = self._support_faces = None
+            self._hop_version = None
             return
         # Build edge connectivity once, including all incident faces at a
         # nonmanifold edge; disconnected components remain disconnected.
@@ -88,26 +92,6 @@ class KernelSurfaceSupport:
                     self.hop_neighbors=torch.tensor(fixed,device=faces.device)
         self._hop_neighbors=self.hop_neighbors
         self._hop_version=None if self.hop_neighbors is None else self.hop_neighbors._version
-        self._support_faces = None
-
-    @property
-    def support_faces(self):
-        """Materialize the full source-major support only for explicit inspection."""
-        if self._support_faces is None:
-            if not self.valid():raise ValueError('Fixed support geometry changed')
-            if self.domain == 'spectral':
-                faces, kernels = self._spectral_pairs
-                self._support_faces = (kernels.long()*len(self.faces)+faces).sort().values % len(self.faces)
-                return self._support_faces
-            runtime = getattr(self, '_runtime_neighbors', None)
-            neighbors = (runtime.sort(dim=1).values if runtime is not None else
-                         self.hop_neighbors[self._source_faces_snapshot.long()])
-            self._support_faces = neighbors[neighbors >= 0].long()
-        return self._support_faces
-
-    @support_faces.setter
-    def support_faces(self, value):
-        self._support_faces = value
 
     def valid(self):
         return (self._versions==(self.faces._version,self.embedding._version) and
@@ -128,33 +112,44 @@ class KernelSurfaceSupport:
         """
         if self.domain != 'spectral' or not self.valid() or not dispatch_geometry.valid():
             raise ValueError('Invalid spectral support geometry')
-        n, f = len(sources), len(self.faces)
-        if n < 1 or n >= 2**31 or n*f >= 2**63 or neighbors < 1:
+        source_count = len(sources)
+        face_count = len(self.faces)
+        pixel_count = len(surface.pixels)
+        if source_count < 1 or source_count >= 2**31 or source_count * face_count >= 2**63 or neighbors < 1:
             raise ValueError('Invalid spectral source count or neighbor rank')
         if sources.device != self.embedding.device or sources.shape[1:] != self.embedding.shape[1:]:
             raise ValueError('Source embeddings differ from fixed geometry')
-        k = min(neighbors, n)
-        if len(surface.pixels)*k > max_records or len(surface.pixels)*k*24 > max_dispatch_bytes:
+        rank = min(neighbors, source_count)
+        candidate_count = pixel_count * rank
+        if candidate_count > max_records or candidate_count * 24 > max_dispatch_bytes:
             raise MemoryError('Spectral pixel candidates exceed configured budget')
         with _scope(profile, 'spectral_pixel_candidates'):
-            live = sources.detach().double()
-            norms = live.square().sum(1)
-            candidates = torch.empty((len(surface.pixels), k), device=sources.device, dtype=torch.long)
-            chunk = min(4096, max_dispatch_bytes//max(1, n*8*4))
-            if chunk < 1:raise MemoryError('Spectral distance scratch exceeds configured budget')
-            for begin in range(0, len(surface.pixels), chunk):
-                query = surface.queries[begin:begin+chunk].double()
+            live_sources = sources.detach().double()
+            source_norms = None if reference else live_sources.square().sum(dim=1)
+            candidates = torch.empty((pixel_count, rank), device=sources.device, dtype=torch.long)
+            chunk_size = min(4096, max_dispatch_bytes // (source_count * 8 * 4))
+            if chunk_size < 1:
+                raise MemoryError('Spectral distance scratch exceeds configured budget')
+            for begin in range(0, pixel_count, chunk_size):
+                batch = slice(begin, begin + chunk_size)
+                query = surface.queries[batch].double()
                 if reference:
-                    distance = torch.cdist(query, live, compute_mode='donot_use_mm_for_euclid_dist')
+                    distance = torch.cdist(query, live_sources, compute_mode='donot_use_mm_for_euclid_dist')
                 else:
-                    distance = torch.addmm(query.square().sum(1, keepdim=True)+norms[None, :],
-                                           query, live.T, beta=1, alpha=-2).clamp_min_(0)
-                candidates[begin:begin+len(query)] = distance.topk(k, dim=1, largest=False,
-                    sorted=False).indices.sort(dim=1).values
+                    # Reuse the dense bias as the GEMM output. This keeps FP64
+                    # distance arithmetic and the top-k policy while avoiding
+                    # a second matrix and the bias copy into it.
+                    distance = query.square().sum(1, keepdim=True) + source_norms[None, :]
+                    distance.addmm_(query, live_sources.T, beta=1, alpha=-2).clamp_min_(0)
+                nearest = distance.topk(rank, dim=1, largest=False, sorted=False).indices
+                candidates[batch] = nearest.sort(dim=1).values
         with _scope(profile, 'spectral_triangle_union'):
-            keys = (surface.face_ids[:, None]*n+candidates).flatten().unique(sorted=True)
-            entry_faces, kernels = keys//n, keys%n
-            counts = torch.bincount(entry_faces, minlength=f)
+            keys = (surface.face_ids[:, None] * source_count + candidates).flatten().unique(sorted=True)
+            entry_faces, kernels = keys // source_count, keys % source_count
+            # Face IDs were checked by geometry preparation. A known output
+            # size avoids bincount's dynamic maximum discovery on CUDA.
+            counts = entry_faces.new_zeros(face_count)
+            counts.scatter_add_(0, entry_faces, torch.ones_like(entry_faces))
             offsets = torch.cat((counts.new_zeros(1), counts.cumsum(0)))
             maximum, tasks, fragments = torch.stack((counts.amax(),
                 (counts*dispatch_geometry.face_counts).sum(),
@@ -163,13 +158,10 @@ class KernelSurfaceSupport:
                 raise RuntimeError('Spectral triangle union exceeds --support-cap; no pairs dropped')
             check_sizes(len(keys), maximum, tasks, fragments, max_records,
                         max_dispatch_bytes, maximum_limit=None)
-            mapping = DeviceSupport(counts, offsets, kernels.int(), entry_faces.int(), n,
+            mapping = DeviceSupport(counts, offsets, kernels.int(), entry_faces.int(), source_count,
                                     maximum, tasks, fragments, self, dispatch_geometry)
-            self._spectral_pairs, self._support_faces = (entry_faces, kernels), None
-            self.source_offsets = torch.cat((kernels.new_zeros(1),
-                torch.bincount(kernels, minlength=n).cumsum(0)))
         return mapping, candidates, dict(backend='spectral_pixel_union', approximate=False,
-            source_count=n, neighbor_rank=k, retained_pairs=len(keys),
+            source_count=source_count, neighbor_rank=rank, retained_pairs=len(keys),
             maximum_face_support=maximum, dynamic_topology_policy='fresh_spectral_knn_each_forward',
             support_engine='spectral_knn_triangle_union',
             influence_bound='Per-pixel float64 spectral KNN membership; no graph-hop truncation')
@@ -220,7 +212,6 @@ class KernelSurfaceSupport:
                 # through repeated global tensor sorts. Retry exact traversal
                 # within a bounded scratch budget; never truncate overflowing
                 # rows. Geometry and learned state are still refreshed.
-                self._runtime_neighbors = None
                 del neighbors, seen, overflow
                 capacity *= 2
             if frontier_fallback is None:frontier_fallback = 'scratch_budget'
@@ -256,12 +247,10 @@ class KernelSurfaceSupport:
                 frontier=expanded[fresh]
                 visited=torch.cat((visited,frontier)).sort().values
                 bounded(len(visited))
-            # Source-major sparse support for this forward only.
-            self.source_offsets=torch.cat((visited.new_zeros(1),torch.bincount(visited//f,minlength=n).cumsum(0)))
-            self.support_faces=visited%f
-        with _scope(profile,'support_visibility_intersection'):
-            live=dispatch_geometry.pixel_counts_device[self.support_faces]>0
-            keys=(self.support_faces[live]*n+visited[live]//f).sort().values
+        with _scope(profile, 'support_visibility_intersection'):
+            reached_faces = visited % f
+            live = dispatch_geometry.pixel_counts_device[reached_faces] > 0
+            keys = (reached_faces[live] * n + visited[live] // f).sort().values
             entry_faces=keys//max(1,n);kernels=keys%max(1,n)
             counts=torch.bincount(entry_faces,minlength=f)
             offsets=torch.cat((counts.new_zeros(1),counts.cumsum(0)))
@@ -289,23 +278,20 @@ class KernelSurfaceSupport:
         n, f, width = len(source_faces), len(self.faces), table.shape[1]
         device = self.faces.device
         with _scope(profile, 'kernel_support_discovery'):
-            self._source_faces_snapshot = source_faces.clone()
-            self._support_faces = None
-            self._runtime_neighbors = neighbors
+            source_faces_snapshot = source_faces.clone()
             source_counts = torch.empty(n, device=device, dtype=torch.int64)
             visible_counts = torch.empty_like(source_counts)
             counts = torch.zeros(f, device=device, dtype=torch.int64)
             if n:
                 resident_gpu.count_kernel_surface_support[(n,)](table,
-                    self._source_faces_snapshot, dispatch_geometry.pixel_counts_device,
+                    source_faces_snapshot, dispatch_geometry.pixel_counts_device,
                     source_counts, visible_counts, counts, width, triton.next_power_of_2(width),
                     SOURCE_INDEXED=source_indexed, num_warps=4)
-            self.source_offsets = torch.cat((source_counts.new_zeros(1), source_counts.cumsum(0)))
             visible_offsets = torch.cat((visible_counts.new_zeros(1), visible_counts.cumsum(0)))
         with _scope(profile, 'support_visibility_intersection'):
             values = [visible_offsets[-1], counts.amax(),
                 (counts*dispatch_geometry.face_counts).sum(),
-                (counts*dispatch_geometry.pixel_counts_device).sum(), self.source_offsets[-1]]
+                (counts*dispatch_geometry.pixel_counts_device).sum(), source_counts.sum()]
             if overflow is not None:values.append(overflow.amax().long())
             metadata = torch.stack(values).cpu().tolist()
             if overflow is not None and metadata[-1]:return None
@@ -318,7 +304,7 @@ class KernelSurfaceSupport:
             keys = torch.empty(pairs, device=device, dtype=torch.int64)
             if pairs:
                 resident_gpu.pack_kernel_surface_support[(n,)](table,
-                    self._source_faces_snapshot, dispatch_geometry.pixel_counts_device,
+                    source_faces_snapshot, dispatch_geometry.pixel_counts_device,
                     visible_offsets, keys, n, width, triton.next_power_of_2(width),
                     SOURCE_INDEXED=source_indexed, num_warps=4)
                 keys = keys.sort().values

@@ -1,0 +1,231 @@
+{
+  "scope": "Fused analytic shader vs independent existing Torch formula, unchanged tolerances; component timing only",
+  "cases": [
+    {
+      "n": 0,
+      "mode": "diffuse",
+      "roughness": 0.05,
+      "rgb_max_abs": 0,
+      "vjp_max_abs": 0,
+      "passed": true
+    },
+    {
+      "n": 0,
+      "mode": "diffuse",
+      "roughness": 0.112565,
+      "rgb_max_abs": 0,
+      "vjp_max_abs": 0,
+      "passed": true
+    },
+    {
+      "n": 0,
+      "mode": "diffuse",
+      "roughness": 0.35,
+      "rgb_max_abs": 0,
+      "vjp_max_abs": 0,
+      "passed": true
+    },
+    {
+      "n": 0,
+      "mode": "diffuse",
+      "roughness": 1.0,
+      "rgb_max_abs": 0,
+      "vjp_max_abs": 0,
+      "passed": true
+    },
+    {
+      "n": 0,
+      "mode": "ggx",
+      "roughness": 0.05,
+      "rgb_max_abs": 0,
+      "vjp_max_abs": 0,
+      "passed": true
+    },
+    {
+      "n": 0,
+      "mode": "ggx",
+      "roughness": 0.112565,
+      "rgb_max_abs": 0,
+      "vjp_max_abs": 0,
+      "passed": true
+    },
+    {
+      "n": 0,
+      "mode": "ggx",
+      "roughness": 0.35,
+      "rgb_max_abs": 0,
+      "vjp_max_abs": 0,
+      "passed": true
+    },
+    {
+      "n": 0,
+      "mode": "ggx",
+      "roughness": 1.0,
+      "rgb_max_abs": 0,
+      "vjp_max_abs": 0,
+      "passed": true
+    },
+    {
+      "n": 1,
+      "mode": "diffuse",
+      "roughness": 0.05,
+      "rgb_max_abs": 1.1920928955078125e-07,
+      "vjp_max_abs": 2.384185791015625e-07,
+      "passed": true
+    },
+    {
+      "n": 1,
+      "mode": "diffuse",
+      "roughness": 0.112565,
+      "rgb_max_abs": 1.1920928955078125e-07,
+      "vjp_max_abs": 2.384185791015625e-07,
+      "passed": true
+    },
+    {
+      "n": 1,
+      "mode": "diffuse",
+      "roughness": 0.35,
+      "rgb_max_abs": 1.1920928955078125e-07,
+      "vjp_max_abs": 2.384185791015625e-07,
+      "passed": true
+    },
+    {
+      "n": 1,
+      "mode": "diffuse",
+      "roughness": 1.0,
+      "rgb_max_abs": 1.1920928955078125e-07,
+      "vjp_max_abs": 2.384185791015625e-07,
+      "passed": true
+    },
+    {
+      "n": 1,
+      "mode": "ggx",
+      "roughness": 0.05,
+      "rgb_max_abs": 0.0,
+      "vjp_max_abs": 1.1920928955078125e-07,
+      "passed": true
+    },
+    {
+      "n": 1,
+      "mode": "ggx",
+      "roughness": 0.112565,
+      "rgb_max_abs": 0.0,
+      "vjp_max_abs": 1.1920928955078125e-07,
+      "passed": true
+    },
+    {
+      "n": 1,
+      "mode": "ggx",
+      "roughness": 0.35,
+      "rgb_max_abs": 0.0,
+      "vjp_max_abs": 1.1920928955078125e-07,
+      "passed": true
+    },
+    {
+      "n": 1,
+      "mode": "ggx",
+      "roughness": 1.0,
+      "rgb_max_abs": 0.0,
+      "vjp_max_abs": 1.1920928955078125e-07,
+      "passed": true
+    },
+    {
+      "n": 37,
+      "mode": "diffuse",
+      "roughness": 0.05,
+      "rgb_max_abs": 1.1920928955078125e-07,
+      "vjp_max_abs": 4.76837158203125e-07,
+      "passed": true
+    },
+    {
+      "n": 37,
+      "mode": "diffuse",
+      "roughness": 0.112565,
+      "rgb_max_abs": 1.1920928955078125e-07,
+      "vjp_max_abs": 4.76837158203125e-07,
+      "passed": true
+    },
+    {
+      "n": 37,
+      "mode": "diffuse",
+      "roughness": 0.35,
+      "rgb_max_abs": 1.1920928955078125e-07,
+      "vjp_max_abs": 4.76837158203125e-07,
+      "passed": true
+    },
+    {
+      "n": 37,
+      "mode": "diffuse",
+      "roughness": 1.0,
+      "rgb_max_abs": 1.1920928955078125e-07,
+      "vjp_max_abs": 4.76837158203125e-07,
+      "passed": true
+    },
+    {
+      "n": 37,
+      "mode": "ggx",
+      "roughness": 0.05,
+      "rgb_max_abs": 1.1920928955078125e-07,
+      "vjp_max_abs": 4.76837158203125e-07,
+      "passed": true
+    },
+    {
+      "n": 37,
+      "mode": "ggx",
+      "roughness": 0.112565,
+      "rgb_max_abs": 1.7881393432617188e-07,
+      "vjp_max_abs": 4.76837158203125e-07,
+      "passed": true
+    },
+    {
+      "n": 37,
+      "mode": "ggx",
+      "roughness": 0.35,
+      "rgb_max_abs": 1.1920928955078125e-07,
+      "vjp_max_abs": 4.76837158203125e-07,
+      "passed": true
+    },
+    {
+      "n": 37,
+      "mode": "ggx",
+      "roughness": 1.0,
+      "rgb_max_abs": 1.7881393432617188e-07,
+      "vjp_max_abs": 4.76837158203125e-07,
+      "passed": true
+    },
+    {
+      "n": 1024,
+      "mode": "diffuse",
+      "roughness": 0.05,
+      "rgb_max_abs": 2.384185791015625e-07,
+      "vjp_max_abs": 9.5367431640625e-07,
+      "passed": true
+    },
+    {
+      "n": 1024,
+      "mode": "diffuse",
+      "roughness": 0.112565,
+      "rgb_max_abs": 2.384185791015625e-07,
+      "vjp_max_abs": 9.5367431640625e-07,
+      "passed": true
+    },
+    {
+      "n": 1024,
+      "mode": "diffuse",
+      "roughness": 0.35,
+      "rgb_max_abs": 2.384185791015625e-07,
+      "vjp_max_abs": 9.5367431640625e-07,
+      "passed": true
+    },
+    {
+      "n": 1024,
+      "mode": "diffuse",
+      "roughness": 1.0,
+      "rgb_max_abs": 2.384185791015625e-07,
+      "vjp_max_abs": 9.5367431640625e-07,
+      "passed": true
+    }
+  ],
+  "status": "FAILED",
+  "traceback": "Traceback (most recent call last):\n  File \"<string>\", line 22, in <module>\n  File \"/scratch/user/franciscotorres2124/.conda/envs/hktex/lib/python3.11/site-packages/torch/testing/_comparison.py\", line 1600, in assert_close\n    raise error_metas[0].to_error(msg)\nAssertionError: Tensor-likes are not close!\n\nMismatched elements: 3 / 3072 (0.1%)\nGreatest absolute difference: 0.0009979009628295898 at index (604, 0) (up to 3e-05 allowed)\nGreatest relative difference: 0.001159936422482133 at index (604, 2) (up to 0.0003 allowed)\n"
+}

@@ -18,8 +18,10 @@ def _fast_kernel(vertices, faces, face_ids, origin, basis, width, height,
     # A convex triangle clipped by five planes has at most 3 + 5 vertices.
     polygon = np.empty((8, 6), dtype=np.float64)
     scratch = np.empty((8, 6), dtype=np.float64)
+    relative = np.empty((3, 3), dtype=np.float64)
+    triangle = np.empty((3, 6), dtype=np.float64)
+    screen = np.empty((3, 2), dtype=np.float64)
     for face_id in face_ids:
-        relative = np.empty((3, 3), dtype=np.float64)
         for i in range(3):
             for j in range(3):
                 relative[i, j] = vertices[faces[face_id, i], j] - origin[j]
@@ -67,11 +69,9 @@ def _fast_kernel(vertices, faces, face_ids, origin, basis, width, height,
             continue
         covers_pixels = False
         for fan in range(1, size - 1):
-            triangle = np.empty((3, 6), dtype=np.float64)
             for i, index in enumerate((0, fan, fan + 1)):
                 for j in range(6):
                     triangle[i, j] = polygon[index, j]
-            screen = np.empty((3, 2), dtype=np.float64)
             for i in range(3):
                 z = triangle[i, 2]
                 screen[i, 0] = (triangle[i, 0] / (z * tan_x) + 1.0) * width / 2.0
@@ -126,7 +126,7 @@ class StaticRaster:
         self.face_ids = np.arange(len(faces), dtype=np.int64)
         self.near = max(max(float(np.linalg.norm(np.ptp(vertices, axis=0))), 1e-12)*1e-7, 1e-12)
 
-    def all_buffers(self, camera):
+    def _camera_parameters(self, camera):
         # Same camera arithmetic as _kernel_args; static geometry reductions and
         # casts are already prepared, while the raster is always fresh.
         origin, basis = perspective_camera_basis(camera["position"], camera["target"])
@@ -135,8 +135,10 @@ class StaticRaster:
         tan_x = tan_y*width/height
         normals = np.array([[0.,0.,1.], [1.,0.,tan_x], [-1.,0.,tan_x], [0.,1.,tan_y], [0.,-1.,tan_y]])
         offsets = np.array([self.near,0.,0.,0.,0.])
-        return _fast_kernel(self.vertices, self.faces, self.face_ids, origin, basis,
-                            width, height, tan_x, tan_y, normals, offsets)
+        return origin, basis, width, height, tan_x, tan_y, normals, offsets
+
+    def all_buffers(self, camera):
+        return _fast_kernel(self.vertices, self.faces, self.face_ids, *self._camera_parameters(camera))
 
     def __call__(self, vertices, faces, camera, backend="numba"):
         if backend != "numba":

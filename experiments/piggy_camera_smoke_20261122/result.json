@@ -1,0 +1,52 @@
+{
+  "scope": "Actual piggy CameraSupervision/TargetTexture CUDA integration only, no HKS spectral evaluation or training",
+  "asset": "data/converse/raw/piggy_bank.glb",
+  "asset_sha256": "3a3007dfdaddf9c3879a0fc9f3fb8296daec7ab06218c76e5f086c46eb41b091",
+  "loader_material": {
+    "type": "PBRMaterial",
+    "texture_present": true,
+    "texture_size": [
+      16,
+      8
+    ]
+  },
+  "target_lookup_validation": {
+    "passed": true,
+    "exact": true,
+    "materials": 1,
+    "device": "cuda:0",
+    "scope": "Setup nearest-texel lookup check; UV interpolation remains the original NumPy einsum",
+    "device_interpolation": {
+      "passed": true,
+      "exact": true,
+      "samples": 889,
+      "scope": "First bounded device frame sample; not an exhaustive texel-boundary proof"
+    }
+  },
+  "views": [
+    {
+      "name": "piggy_front",
+      "pixels": 889,
+      "target_cpu_gpu_exact": true,
+      "target_prediction_exact": true,
+      "material_vjp_finite": true,
+      "material_vjp_nonzero": true,
+      "validation_subset_passed": true
+    },
+    {
+      "name": "piggy_side",
+      "pixels": 936,
+      "target_cpu_gpu_exact": true,
+      "target_prediction_exact": true,
+      "material_vjp_finite": true,
+      "material_vjp_nonzero": true,
+      "validation_subset_passed": true
+    }
+  ],
+  "status": "PASSED_CAMERA_TARGET_LIGHTING",
+  "asset_unchanged": true,
+  "training_ready": false,
+  "remaining": "Mesh-specific eigensystem, configuration, source initialization and HKS forward/backward verification have not run",
+  "frames": 2,
+  "raster_calls": 2
+}
