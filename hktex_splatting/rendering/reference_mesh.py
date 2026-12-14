@@ -92,13 +92,69 @@ def shade_material(albedo, normals, view_directions, *, mode='none',
 def shade_batch(albedo, data, settings, *, backend=None):
     """Apply optional shared camera lighting after material RGB reconstruction."""
     if not settings or settings.get('mode', 'none') == 'none':
+        if settings and settings.get('view_dependence') and 'material_raw' in data:
+            # --view-dependence: base colour + SH(view direction) . per-kernel coefficients.
+            from hktex_splatting.training.material_channels import view_dependent_colour
+            return view_dependent_colour(albedo, data['material_raw'], data['material_channels'], data['lighting_view'])
         return albedo
+    if settings['mode'] == 'precomputed':
+        # Fixed per-pixel shading from the batch (gathered like the target colour):
+        # rendered linear radiance = linear albedo * shading. Plain differentiable multiply.
+        if 'shading' in data:
+            shading = data['shading']
+        elif settings.get('material', 'lambert') == 'principled':
+            # Principled material: the field output is the base colour; full diffuse + GGX radiance.
+            from hktex_splatting.training.learned_lighting import active
+            surface = (data['surface_position'], data['surface_normal'], data['light_visibility'], data['surface_view'])
+            if 'surface_sub_weight' in data:
+                # Sub-pixel rays (--shading-spp / --interreflect), gathered like the other rows.
+                from hktex_splatting.training.principled import SUB_KEYS
+                surface = surface+({key: data.get('surface_sub_'+key) for key in SUB_KEYS},)
+            # Raw per-pixel material channels [N,K] (--material-channels; None = global material): injected rows
+            # (diagnostic --material-inject) take precedence over the field's channels (material_channels.split_material).
+            raw = data.get('material_raw_injected', data.get('material_raw'))
+            names = data.get('material_channels')
+            lighting = active()
+            if names is not None and 'material_raw_injected' not in data and \
+                    tuple(names) != tuple((lighting.material or {}).get('channels') or ()):
+                raise ValueError('Field material channels %s differ from the shading channels %s'
+                                 % (tuple(names), (lighting.material or {}).get('channels')))
+            return lighting.radiance(albedo, data['shading_basis'], data['preset_index'], surface, raw)
+        else:
+            from hktex_splatting.training.learned_lighting import active
+            surface = ((data['surface_position'], data['surface_normal'], data['light_visibility'])
+                       if 'light_visibility' in data else None)
+            shading = active()(data['shading_basis'], data['preset_index'], surface)
+        if shading.shape != albedo.shape:
+            raise ValueError('Precomputed shading must match the albedo samples')
+        return albedo*shading.to(albedo)
+    if settings['mode'] == 'constant_environment':
+        return shade_constant_environment(albedo, data['lighting_normal'], data['lighting_view'],
+                                          settings['response_table'])
     if backend is not None:
         settings = dict(settings, backend=backend)
     return shade_material(albedo, data['lighting_normal'], data['lighting_view'], **settings)
 
 
+def shade_constant_environment(albedo, normals, view_dirs, response_table):
+    """Apply the default principled BRDF under an unoccluded constant environment.
+
+    Each table row stores the neutral reflection and the linear base-color
+    multiplier. The viewing cosine comes from the current camera.
+    """
+    import torch.nn.functional as F
+
+    view_cosine = (F.normalize(normals, dim=1) * F.normalize(view_dirs, dim=1)).sum(dim=1)
+    coordinate = view_cosine.clamp(0., 1.) * (len(response_table) - 1)
+    lower = coordinate.long()
+    upper = (lower + 1).clamp_max(len(response_table) - 1)
+    response = response_table[lower].lerp(response_table[upper], (coordinate - lower)[:, None])
+    lit = response[:, :1] + response[:, 1:] * albedo
+    return lit * (view_cosine[:, None] > 0)
+
+
 def texture_sample(mesh, ids, barys, filtering="nearest"):
+    """Sample base-colour textures at covered pixels; return [H, W, 3] RGB and texture sizes."""
     import numpy as np
     import trimesh
     covered = ids >= 0
@@ -145,6 +201,7 @@ def texture_sample(mesh, ids, barys, filtering="nearest"):
 
 
 def render(args):
+    """Render, time and save the original UV-textured reference view; return its metadata."""
     import numpy as np
     check_repetitions(args)
     started = time.perf_counter()
@@ -207,6 +264,7 @@ def render(args):
 
 
 def main():
+    """Command-line entry point for render."""
     p = common_parser(__doc__)
     p.add_argument("--filtering", choices=("nearest", "bilinear"), default="nearest")
     render(p.parse_args())

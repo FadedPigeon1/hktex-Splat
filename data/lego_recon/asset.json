@@ -1,0 +1,6 @@
+{
+ "stem": "lego_recon",
+ "mesh_sha256": "ef8ea92cbd6e83f76ad2d53d0922151754db180c662c17383cc88914c5abd66c",
+ "source": "splatting_script.reconstruction.photos_to_hks",
+ "dataset": "experiments/lego_multiview"
+}

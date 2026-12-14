@@ -8,7 +8,6 @@ import argparse
 import ast
 import hashlib
 import json
-import os
 from pathlib import Path
 import statistics
 import sys
@@ -20,8 +19,6 @@ sys.dont_write_bytecode = True
 
 
 MESH = ROOT / "data/converse/prepared/converse__free.glb"
-EXPERIMENT = ROOT / "outputs/uv-texture-fitting/converse_fidelity"
-CACHE = ROOT / "outputs/triangle_splat/converse_cutoff_0.005.npz"
 
 
 def read_json(path):
@@ -29,9 +26,10 @@ def read_json(path):
 
 
 def glb_json(path=MESH):
+    """Return the parsed JSON chunk of a GLB 2.0 file."""
     import struct
     with Path(path).open("rb") as stream:
-        magic, version, total = struct.unpack("<4sII", stream.read(12))
+        magic, version, _ = struct.unpack("<4sII", stream.read(12))
         size, kind = struct.unpack("<II", stream.read(8))
         if magic != b"glTF" or version != 2 or kind != 0x4e4f534a:
             raise ValueError("Expected GLB 2.0 with a JSON first chunk")
@@ -39,6 +37,7 @@ def glb_json(path=MESH):
 
 
 def write_json(path, data):
+    """Write indented JSON to a new file (fails if it exists), creating parents."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x") as stream:
@@ -73,6 +72,7 @@ def save_png(path, array):
 
 
 def stats(samples):
+    """Summarize timing samples (seconds) with median, spread and median FPS."""
     median = statistics.median(samples)
     return {"samples_s": samples, "median_s": median,
             "std_s": statistics.pstdev(samples), "min_s": min(samples),
@@ -80,6 +80,7 @@ def stats(samples):
 
 
 def camera(view, resolution=512, path=HERE / "cameras.json"):
+    """Load a named view from the cameras file as a validated square camera dict."""
     record = read_json(path)["views"][view]
     if resolution not in (512, 1024):
         raise ValueError("Comparison resolution must be 512 or 1024")
@@ -148,6 +149,7 @@ def geometry_digest(vertices, faces):
 
 
 def raster_surface(vertices, faces, c, backend="numba"):
+    """Rasterize the mesh for camera c; returns per-pixel face ids, barycentrics and depth."""
     import numpy as np
     if backend == "numba":
         from hktex_splatting.rendering.camera_raster import rasterize_numba as rasterize
@@ -171,23 +173,3 @@ def check_repetitions(args):
         raise ValueError("At least one warmup and one measured frame are required")
 
 
-def srgb_to_linear(rgb):
-    import numpy as np
-    return np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
-
-
-def require_gpu_allocation():
-    """Compatibility entry for scheduler-independent GPU validation."""
-    from hktex_splatting.utils.experiment_io import gpu_guard
-    gpu_guard()
-    import torch
-    if not torch.cuda.is_available():
-        raise RuntimeError("CUDA-enabled PyTorch and a usable NVIDIA GPU are required")
-
-
-def runtime_cache_environment(output):
-    """Keep incidental library/JIT files with the experiment, preserve CUDA selection."""
-    cache = Path(output).resolve() / "runtime_cache"
-    for key, name in (("TORCHINDUCTOR_CACHE_DIR", "inductor"), ("TRITON_CACHE_DIR", "triton"),
-                      ("TORCH_EXTENSIONS_DIR", "extensions"), ("MPLCONFIGDIR", "matplotlib")):
-        os.environ.setdefault(key, str(cache / name))

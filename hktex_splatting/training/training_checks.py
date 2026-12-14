@@ -1,5 +1,10 @@
 """Initial-state receipts and strict RGB/VJP gates for native/HKS training.
 
+With --material-channels every gate compares [P, 3+K]: shaded RGB plus the raw
+material channels (material_channels.gate_prediction), and gate losses add an
+MSE to a fixed raw target (gate_target) so material VJPs are compared too.
+Quality metrics (target/native MSE, PSNR drop) use the RGB channels only.
+
 These checks support reproducibility and bounded failure diagnosis. They are
 separate from the optimization loop; no gate is disabled by this module split.
 """
@@ -9,7 +14,8 @@ import torch
 from hktex_splatting.rendering.reference_mesh import shade_batch
 from hktex.trainers.uv_texture import UvTextureTrainer
 from hktex_splatting.training.surface_adapter import surface_forward
-from splatting_script.benchmarks.training_research import preserve_rng
+from hktex_splatting.utils.rng import preserve_rng
+from hktex_splatting.training.material_channels import split_material, gate_prediction, gate_target
 
 def tree_hash(value):
     """Fingerprint nested state by tensor contents, dtype and shape, not pickle IDs."""
@@ -33,6 +39,7 @@ def tree_hash(value):
 
 
 def cpu_tree(value):
+    """Detached CPU clones of tensors nested in dicts, lists and tuples."""
     if isinstance(value, torch.Tensor): return value.detach().cpu().clone()
     if isinstance(value, dict): return {k: cpu_tree(v) for k, v in value.items()}
     if isinstance(value, list): return [cpu_tree(v) for v in value]
@@ -118,6 +125,7 @@ def share_initial_kernel_placement(model, expected, optimizers, *, include_colou
 
 
 def sampler_state(datamodule):
+    """Importance-sampler pool state, or None without a sampler wrapper."""
     sampler = getattr(datamodule, '_is_wrapper_dataset', None)
     if sampler is None: return None
     return {key: getattr(sampler, key) for key in
@@ -125,6 +133,7 @@ def sampler_state(datamodule):
 
 
 def batch_identity(data):
+    """Hash of the batch samples; camera metadata only for device camera batches."""
     if data.get('_camera_device',False):
         # Full per-step pixel hashing would download device visibility and targets.
         # This records the camera sequence only; pixel identity is NOT implied.
@@ -133,6 +142,7 @@ def batch_identity(data):
 
 
 def preserve_feedback_indices(prepared, original):
+    """Copy CPU sampler pool_indices from the original batch into the prepared one."""
     # ImportanceSamplerDataset owns a CPU error pool. Pool IDs are sampler
     # feedback metadata, not CUDA inputs to either model's colour calculation.
     if 'pool_indices' in original:
@@ -144,8 +154,8 @@ def native_forward(trainer, data):
     """Direct calls to the original model/UV preparation for independent evaluation."""
     trainer.model.prepare_kernels(trainer.mesh, trainer.eigalbo_interp, save_barycentric=True)
     prepared = UvTextureTrainer.prepare_batch(trainer, data)
-    return shade_batch(UvTextureTrainer.forward_knn(trainer, prepared)[0], data,
-                       trainer.surface_options.get('lighting'))
+    colours = split_material(UvTextureTrainer.forward_knn(trainer, prepared)[0], data, trainer.model)
+    return shade_batch(colours, data, trainer.surface_options.get('lighting'))
 
 
 def compare_selected_contributions(left, right):
@@ -169,6 +179,14 @@ def compare_selected_contributions(left, right):
         passed=membership and weights and padding)
 
 
+def compare_grads(trainer, a, b):
+    """Per-parameter strict check: both finite and allclose(atol=3e-5, rtol=3e-4)."""
+    return [dict(parameter=name,passed=(x is y if x is None or y is None else
+        bool(torch.isfinite(x).all()&torch.isfinite(y).all()) and bool(torch.allclose(x,y,atol=3e-5,rtol=3e-4))),
+        max_abs=None if x is None or y is None else float((x-y).abs().max()))
+        for (name,_),x,y in zip(trainer.model.named_parameters(),a,b)]
+
+
 def native_candidate_replay(trainer, data):
     """Validation oracle: native point candidates through the existing HKS pipeline.
 
@@ -189,10 +207,11 @@ def native_candidate_replay(trainer, data):
         trainer.model.prepare_kernels(trainer.mesh,trainer.eigalbo_interp,save_barycentric=True)
         prepared=UvTextureTrainer.prepare_batch(trainer,subset)
         native=UvTextureTrainer.forward_knn(trainer,prepared)
-        native=(shade_batch(native[0], subset, trainer.surface_options.get('lighting')), *native[1:])
+        native_colours=split_material(native[0],subset,trainer.model)
+        native=(gate_prediction(shade_batch(native_colours, subset, trainer.surface_options.get('lighting')),subset), *native[1:])
         points=prepared['points_info']
         ids=points['indices'].detach().clone()
-        loss=UvTextureTrainer.compute_loss(trainer,native[0],subset['colour'].to(trainer.device))[0]
+        loss=UvTextureTrainer.compute_loss(trainer,native[0],gate_target(subset['colour'].to(trainer.device),native[0]))[0]
         native_grads=torch.autograd.grad(loss,parameters,allow_unused=True)
     # Raw native heat already includes its intrinsic-distance attenuation.
     with torch.no_grad():
@@ -206,16 +225,12 @@ def native_candidate_replay(trainer, data):
             rgb,tape=surface_forward(trainer,subset,trace=True,diagnostic_full_trace=True,
                 coefficient_backend='eager' if eager else 'triton',splat_backend='torch' if eager else 'triton',
                 reference_adapter=eager,validation_candidates=candidates)
-            loss=UvTextureTrainer.compute_loss(trainer,rgb,subset['colour'].to(trainer.device))[0]
+            rgb=gate_prediction(rgb,subset)
+            loss=UvTextureTrainer.compute_loss(trainer,rgb,gate_target(subset['colour'].to(trainer.device),rgb))[0]
             gradients.append(torch.autograd.grad(loss,parameters,allow_unused=True))
         values.append(rgb.detach());tapes.append(tape)
-    def compare_grads(a,b):
-        return [dict(parameter=name,passed=(x is y if x is None or y is None else
-            bool(torch.isfinite(x).all()&torch.isfinite(y).all()) and bool(torch.allclose(x,y,atol=3e-5,rtol=3e-4))),
-            max_abs=None if x is None or y is None else float((x-y).abs().max()))
-            for (name,_),x,y in zip(trainer.model.named_parameters(),a,b)]
-    native_checks=compare_grads(gradients[0],native_grads)
-    eager_checks=compare_grads(gradients[0],gradients[1])
+    native_checks=compare_grads(trainer,gradients[0],native_grads)
+    eager_checks=compare_grads(trainer,gradients[0],gradients[1])
     ordered,order=ids.sort(dim=1)
     same_ids=torch.equal(tapes[0]['outer'],ordered)
     response_error=None if not same_ids else float((tapes[0]['response'].detach()-native_response.gather(1,order)).abs().max())
@@ -240,17 +255,102 @@ def native_candidate_replay(trainer, data):
         operator_parameters=eager_checks,replay_not_a_training_backend=True)
 
 
+def full_field_replay(trainer, data):
+    """Footprint splatting versus the bounded all-kernel field (no KNN, no footprint).
+
+    The footprint omits only kernel/pixel pairs whose Gaussian attenuation is
+    below tau, so its RGB must stay within --footprint-rgb-tol of the full field.
+    Both use the same live parameters and shared material shader.
+    """
+    tolerance=float(trainer.surface_options.get('footprint_rgb_tol',1e-3))
+    with preserve_rng(torch,trainer.device),torch.no_grad():
+        full,full_tape=surface_forward(trainer,data,trace=True,full_reference=True)
+        full=gate_prediction(full,data)
+        splat,splat_tape=surface_forward(trainer,data,trace=True,diagnostic_full_trace=True)
+        splat=gate_prediction(splat,data)
+    width=min(full_tape['top'].shape[1],splat_tape['top'].shape[1])
+    full_ids=full_tape['top'][:,:width].long()
+    full_w=full_tape['weights'][:,:width]
+    splat_ids=splat_tape['top'][:,:width].long()
+    # Strongest full-field contributions that the footprint never emitted.
+    present=torch.stack([(splat_tape['outer']==full_ids[:,i,None]).any(1) for i in range(width)],1)
+    positive=full_w>0
+    missing=positive&~present
+    error=(splat-full).abs()
+    prune=None
+    if trainer.surface_options.get('footprint_rank_prune',False):
+        # Rank pruning must be lossless: rerun with it off and require the same
+        # top-k membership/weights and RGB within float32 reduction noise.
+        trainer.surface_options['footprint_rank_prune']=False
+        try:
+            with preserve_rng(torch,trainer.device),torch.no_grad():
+                dense,dense_tape=surface_forward(trainer,data,trace=True,diagnostic_full_trace=True)
+                dense=gate_prediction(dense,data)
+        finally:
+            trainer.surface_options['footprint_rank_prune']=True
+        a_ids,b_ids=splat_tape['top'][:,:width].long(),dense_tape['top'][:,:width].long()
+        a_w,b_w=splat_tape['weights'][:,:width],dense_tape['weights'][:,:width]
+        oa,ob=a_ids.argsort(1),b_ids.argsort(1)
+        same=(a_ids.gather(1,oa)==b_ids.gather(1,ob))|((a_w.gather(1,oa)<=0)&(b_w.gather(1,ob)<=0))
+        rows=int((~same.all(1)).sum())
+        diff=float((splat-dense).abs().max()) if splat.numel() else 0.
+        wdiff=float((a_w.gather(1,oa)-b_w.gather(1,ob)).abs().max()) if a_w.numel() else 0.
+        sup,dsup=splat_tape.get('support') or {},dense_tape.get('support') or {}
+        prune=dict(rows_with_different_top_membership=rows,rgb_max_abs=diff,weight_max_abs=wdiff,
+            pairs_with_prune=sup.get('retained_pairs'),pairs_without_prune=dsup.get('retained_pairs'),
+            passed=rows==0 and diff<=1e-6 and wdiff<=1e-6)
+    return dict(rgb_max_abs=float(error.max()) if error.numel() else 0.,
+        rank_prune_exact=prune,
+        rgb_mean_abs=float(error.mean()) if error.numel() else 0.,
+        rgb_tolerance=tolerance,
+        rows_with_different_top_membership=int((full_ids.sort(1).values!=splat_ids.sort(1).values).any(1).sum()),
+        missing_full_field_weight_fraction=float((full_w.clamp_min(0)*missing).sum()/full_w.clamp_min(0).sum().clamp_min(1e-20)),
+        footprint=splat_tape.get('support'),
+        passed=bool(torch.isfinite(splat).all()) and (not error.numel() or float(error.max())<=tolerance)
+            and (prune is None or prune['passed']),
+        scope='Validation samples; all-kernel oracle uses eager coefficients and the original filter')
+
+
+def boundary_tie_rows(fast, eager, *, atol, rtol):
+    """Rows whose top-k ids differ only by kernels tied (within atol) at the cutoff weight."""
+    width = min(fast['top'].shape[1], eager['top'].shape[1])
+    ids_a, ids_r = fast['top'][:, :width], eager['top'][:, :width]
+    w_a, w_r = fast['weights'][:, :width], eager['weights'][:, :width]
+    sorted_a, sorted_r = ids_a.sort(1).values, ids_r.sort(1).values
+    differing = torch.where((sorted_a != sorted_r).any(1))[0].tolist()
+    rows, others = [], []
+    for i in differing:
+        va, vr = ids_a[i] >= 0, ids_r[i] >= 0
+        a = dict(zip(ids_a[i][va].tolist(), w_a[i][va].tolist()))
+        r = dict(zip(ids_r[i][vr].tolist(), w_r[i][vr].tolist()))
+        if len(a) != len(r) or not a:
+            others.append(i); continue
+        cut_a, cut_r = min(a.values()), min(r.values())
+        common = a.keys() & r.keys()
+        tie = (abs(cut_a-cut_r) <= atol
+               and all(a[k]-cut_a <= atol for k in a.keys()-common)
+               and all(r[k]-cut_r <= atol for k in r.keys()-common)
+               and all(abs(a[k]-r[k]) <= atol+rtol*abs(r[k]) for k in common))
+        (rows if tie else others).append(i)
+    return dict(rows=rows, non_tie_rows_with_different_ids=others[:16],
+                other_rows_ids_equal=not others)
+
+
 def check_sample_gradients(trainer, data, backend, samples=32):
     """Finite native VJPs; HKS RGB/VJPs versus existing eager spectral/splat control."""
     from hktex_splatting.training.camera_supervision import validation_subset
     data = validation_subset(data, samples)
     parameters = tuple(trainer.model.parameters())
-    def run(reference=False):
+    def run(reference=False, keep=None):
         with preserve_rng(torch, trainer.device):
             rgb = (native_forward(trainer, data) if backend == 'native' else surface_forward(
                 trainer, data, coefficient_backend='eager' if reference else 'triton',
                 splat_backend='torch' if reference else 'triton', reference_adapter=reference))
-            loss = UvTextureTrainer.compute_loss(trainer, rgb, data['colour'].to(trainer.device))[0]
+            # [P, 3] shaded RGB, or [P, 3+K] with the raw material channels appended.
+            rgb = gate_prediction(rgb, data)
+            colour = gate_target(data['colour'].to(trainer.device), rgb)
+            loss = UvTextureTrainer.compute_loss(trainer, rgb if keep is None else rgb[keep],
+                colour if keep is None else colour[keep])[0]
             grads = torch.autograd.grad(loss, parameters, allow_unused=True)
         return rgb.detach(), tuple(g.detach() if g is not None else None for g in grads)
     actual, gradients = run()
@@ -278,18 +378,46 @@ def check_sample_gradients(trainer, data, backend, samples=32):
         if trainer.surface_options.get('surface_adapter') in ('optimized', 'aggressive', 'direct'):
             with preserve_rng(torch, trainer.device), torch.no_grad():
                 compact_rgb, compact = surface_forward(trainer, data, trace=True)
+                compact_rgb = gate_prediction(compact_rgb, data)
                 full_rgb, full = surface_forward(trainer, data, trace=True, reference_adapter=True)
+                full_rgb = gate_prediction(full_rgb, data)
             report['compact_training_output'] = dict(
                 ids_equal=bool(torch.equal(compact['top'], full['top'])),
                 weights_close=bool(torch.allclose(compact['weights'], full['weights'], atol=3e-5, rtol=3e-4)),
                 rgb_close=bool(torch.allclose(compact_rgb, full_rgb, atol=3e-5, rtol=3e-4)))
             report['passed'] = report['passed'] and all(report['compact_training_output'].values())
-        if not report['passed'] and not trainer.surface_options.get('occupancy_threshold',0):
+        if not report['passed'] and report['finite']:
+            # Top-k selection is discontinuous at equal weights: a float32 rounding
+            # difference may pick either of two kernels tied at the cutoff. Such rows
+            # are reported and excluded; every other row is rechecked strictly.
+            with preserve_rng(torch, trainer.device), torch.no_grad():
+                _, fast = surface_forward(trainer, data, trace=True, diagnostic_full_trace=True)
+                _, eager = surface_forward(trainer, data, trace=True, reference_adapter=True,
+                    coefficient_backend='eager', splat_backend='torch', diagnostic_full_trace=True)
+            ties = boundary_tie_rows(fast, eager, atol=report['absolute_tolerance'],
+                                     rtol=report['relative_tolerance'])
+            limit = max(1, len(data['face_id'])//100)
+            report['boundary_ties'] = dict(ties, limit=limit,
+                rule='only an equal-weight (atol) swap at the top-k cutoff; all other ids/weights close')
+            if 0 < len(ties['rows']) <= limit and ties['other_rows_ids_equal']:
+                keep = torch.ones(len(actual), dtype=torch.bool, device=actual.device)
+                keep[torch.as_tensor(ties['rows'], device=actual.device)] = False
+                kept_actual, kept_gradients = run(keep=keep)
+                kept_expected, kept_reference = run(True, keep=keep)
+                kept_checks = compare_grads(trainer, kept_gradients, kept_reference)
+                report['boundary_ties'].update(recheck_rgb_max_abs=float((kept_actual-kept_expected)[keep].abs().max()),
+                    recheck_parameters=kept_checks)
+                report['passed'] = bool(torch.allclose(kept_actual[keep], kept_expected[keep], atol=3e-5, rtol=3e-4)) and \
+                    all(row['passed'] for row in kept_checks) and all(report.get('compact_training_output', {True: True}).values())
+                report['boundary_ties']['recheck_passed'] = report['passed']
+        if not report['passed']:
             # Failure-only bounded evidence; do not waive strict RGB/VJP gates.
             with preserve_rng(torch, trainer.device), torch.no_grad():
                 fast_rgb, fast = surface_forward(trainer, data, trace=True, diagnostic_full_trace=True)
+                fast_rgb = gate_prediction(fast_rgb, data)
                 eager_rgb, eager = surface_forward(trainer, data, trace=True, reference_adapter=True,
                     coefficient_backend='eager', splat_backend='torch', diagnostic_full_trace=True)
+                eager_rgb = gate_prediction(eager_rgb, data)
             difference = (fast_rgb-eager_rgb).abs().amax(1)
             rows = torch.where(difference > report['absolute_tolerance'])[0]
             selected = rows[:16]
@@ -318,8 +446,9 @@ def check_sample_gradients(trainer, data, backend, samples=32):
             trainer.model.prepare_kernels(trainer.mesh,trainer.eigalbo_interp,save_barycentric=True)
             prepared=UvTextureTrainer.prepare_batch(trainer,data)
             native=UvTextureTrainer.forward_knn(trainer,prepared)
-            native_rgb=shade_batch(native[0], data, trainer.surface_options.get('lighting'))
-            loss=UvTextureTrainer.compute_loss(trainer,native_rgb,data['colour'].to(trainer.device))[0]
+            native_colours=split_material(native[0],data,trainer.model)
+            native_rgb=gate_prediction(shade_batch(native_colours, data, trainer.surface_options.get('lighting')),data)
+            loss=UvTextureTrainer.compute_loss(trainer,native_rgb,gate_target(data['colour'].to(trainer.device),native_rgb))[0]
             native_gradients=torch.autograd.grad(loss,parameters,allow_unused=True)
         rgb_ok=bool(torch.allclose(actual,native_rgb.detach(),atol=3e-5,rtol=3e-4))
         gradient_checks=[]
@@ -354,21 +483,27 @@ def check_sample_gradients(trainer, data, backend, samples=32):
                     scope='Native selected positive weights absent from emitted support; not a bound on RGB error')
         report['native_field']=dict(rgb_close=rgb_ok,rgb_max_abs=float((actual-native_rgb.detach()).abs().max()),
             parameters=gradient_checks,top_contributions=contributions,support_coverage=coverage,
-            mse_to_native=float((actual-native_rgb.detach()).square().mean()),
-            actual_target_mse=float((actual-data['colour'].to(trainer.device)).square().mean()),
-            native_target_mse=float((native_rgb.detach()-data['colour'].to(trainer.device)).square().mean()),
-            approximate=trainer.surface_options.get('support_domain','graph')!='spectral',
-            support_domain=trainer.surface_options.get('support_domain','graph'),
-            support_hops=trainer.surface_options.get('surface_support_hops',8))
+            mse_to_native=float((actual[:,:3]-native_rgb.detach()[:,:3]).square().mean()),
+            actual_target_mse=float((actual[:,:3]-data['colour'].to(trainer.device)).square().mean()),
+            native_target_mse=float((native_rgb.detach()[:,:3]-data['colour'].to(trainer.device)).square().mean()),
+            approximate=trainer.surface_options.get('support_domain','footprint')!='spectral',
+            support_domain=trainer.surface_options.get('support_domain','footprint'))
         report['native_candidate_replay']=native_candidate_replay(trainer,data)
+        footprint=trainer.surface_options.get('support_domain')=='footprint'
+        if footprint:
+            report['full_field_replay']=full_field_replay(trainer,data)
         report['native_field']['equivalence_passed']=rgb_ok and all(c['passed'] for c in gradient_checks)
         report['passed']=report['passed'] and rgb_ok and all(c['passed'] for c in gradient_checks)
         report['passed']=report['passed'] and report['native_candidate_replay']['operator_passed']
+        footprint_ok=report['full_field_replay']['passed'] if footprint else True
+        report['passed']=report['passed'] and footprint_ok
         report['failed_checks']=([name for name,passed in (
             ('hks_operator_consistency',report['operator_checks_passed']),
             ('native_field_equivalence',report['native_field']['equivalence_passed']),
-            ('replay_operator_consistency',report['native_candidate_replay']['operator_passed'])) if not passed])
-        implementation_ok=report['operator_checks_passed'] and report['native_candidate_replay']['operator_passed']
+            ('replay_operator_consistency',report['native_candidate_replay']['operator_passed']),
+            ('footprint_full_field_replay',footprint_ok)) if not passed])
+        implementation_ok=(report['operator_checks_passed'] and report['native_candidate_replay']['operator_passed']
+                           and footprint_ok)
         native_finite=bool(torch.isfinite(native_rgb).all()) and all(g is None or bool(torch.isfinite(g).all()) for g in native_gradients)
         field=report['native_field']
         quality_drop=10*float(np.log10(max(field['actual_target_mse'],1e-20)/max(field['native_target_mse'],1e-20)))

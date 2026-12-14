@@ -8,7 +8,6 @@ Top-30 absence alone is never evidence for pruning an unobserved kernel.
 from types import SimpleNamespace
 import torch
 
-
 from .transactions import DensityTransactions
 
 
@@ -18,7 +17,6 @@ class HksDensity(DensityTransactions):
         self.cfg = SimpleNamespace(start_iter=400, stop_iter=3500, interval=200,
             max_kernels=5000, min_kernels=min(1000, self.model.N_sources),
             growth_ratio=.1, prune_ratio=.02, error_threshold=.03, min_observed_steps=20)
-        self._state = {}
         self.events = []
         self.reset()
 
@@ -66,8 +64,6 @@ class HksDensity(DensityTransactions):
         self._state['positions'][update] = pos
         self._state['faces'][update] = faces
         self._state['best'][update] = best[update]
-
-    def refresh_state(self): pass  # Model parameters are read afresh at every transaction.
 
     @torch.no_grad()
     def post_backward_step(self, step, **kwargs):

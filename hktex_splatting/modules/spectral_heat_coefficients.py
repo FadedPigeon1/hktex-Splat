@@ -196,6 +196,99 @@ class _Coefficients(torch.autograd.Function):
         return None, None, None, *gradients, None, None, None, None
 
 
+# Warps per program for the shared layout, measured on an A100 at 256 modes/64-D
+# (one warp per (kernel, vertex) or pair keeps far more programs resident).
+SHARED_WARPS = dict(heat=1, metric=1, heat_backward=2)
+SHARED_PER_PROGRAM = dict(heat=4, metric=4)
+SHARED_BACKWARD_CHUNK = 32
+
+
+class _SharedCoefficients(torch.autograd.Function):
+    """Corner heats evaluated once per unique (kernel, vertex), then gathered per pair.
+
+    Heat is a per-vertex quantity, and neighbouring triangles share vertices, so
+    serial evaluation re-reads the same 4x256 spectral rows about six times. The
+    per-vertex arithmetic equals one corner of coefficients_forward. The
+    distance metric stays per pair. The backward sums each vertex's corner
+    adjoints first, then runs one segmented spectral adjoint per kernel over
+    its unique vertices (vertex_heat_backward_segmented).
+    """
+    @staticmethod
+    def forward(ctx, vertices, kernels, gi, gw, decay, phi, norm, source, evec, embedding, profile):
+        pairs = kernels.numel()
+        modes, dim = phi.shape[1], source.shape[1]
+        heat_constants = (modes, *evec.stride(), triton.next_power_of_2(modes))
+        metric_constants = (dim, *embedding.stride(), triton.next_power_of_2(dim))
+        nv = embedding.shape[0]
+        # Narrow only the sort keys. Keep int64 for spectral archive addressing.
+        key_dtype = torch.int32 if len(phi)*nv <= 2**31 else torch.int64
+        keys = (kernels.to(key_dtype)*nv)[:, None]+vertices.to(key_dtype)
+        unique, inverse = torch.unique(keys.reshape(-1), sorted=True, return_inverse=True)
+        unique = unique.long()
+        kk, kv = unique//nv, unique % nv
+        vheat = phi.new_empty(len(unique))
+        metric = phi.new_empty((pairs, 6))
+        if len(unique):
+            # Keys are kernel-major (the backward needs that); evaluate them vertex-major.
+            order = torch.sort(kv.to(torch.int32), stable=True).indices
+            step = SHARED_PER_PROGRAM['heat']
+            coefficient_gpu.vertex_heat_forward[(triton.cdiv(len(unique), step),)](order, kk, kv, gi, gw,
+                decay, phi, norm, evec, vheat, len(unique), *heat_constants, step,
+                num_warps=SHARED_WARPS['heat'], enable_fp_fusion=False)
+            step = SHARED_PER_PROGRAM['metric']
+            coefficient_gpu.metric_forward[(triton.cdiv(pairs, step),)](vertices, kernels, source, embedding,
+                metric, pairs, *metric_constants, step, num_warps=SHARED_WARPS['metric'], enable_fp_fusion=False)
+        heat = vheat[inverse].view(pairs, 3)
+        ctx.set_materialize_grads(False)
+        nondifferentiable = []
+        if not any(ctx.needs_input_grad[3:7]):
+            nondifferentiable.append(heat)
+        if not ctx.needs_input_grad[7]:
+            nondifferentiable.append(metric)
+        if nondifferentiable:
+            ctx.mark_non_differentiable(*nondifferentiable)
+        ctx.save_for_backward(vertices, kernels, gi, gw, decay, phi, norm, source, evec, embedding,
+                              kk, kv, inverse, vheat)
+        ctx.constants = (heat_constants, (modes, dim, *evec.stride(), *embedding.stride(),
+                         triton.next_power_of_2(modes), triton.next_power_of_2(dim)))
+        ctx.profile = profile
+        return heat, metric
+
+    @staticmethod
+    @once_differentiable
+    def backward(ctx, gh, gm):
+        (_, kernels, gi, gw, decay, phi, norm, source, evec, embedding,
+         kk, kv, inverse, vheat) = ctx.saved_tensors
+        tensors = (gw, decay, phi, norm, source)
+        needs = tuple(needed and (gh is not None if i < 4 else gm is not None)
+                      for i, needed in enumerate(ctx.needs_input_grad[3:8]))
+        gradients = [torch.zeros_like(t) if needed else None for t, needed in zip(tensors, needs)]
+        heat_constants, pair_constants = ctx.constants
+        scope = ctx.profile.stage('backward::triangle_coefficients') if hasattr(ctx.profile, 'stage') else (
+            torch.profiler.record_function('spectral::shared_backward'))
+        with scope:
+            has_gh = any(needs[:4])
+            if len(kk) and (has_gh or needs[4]):
+                gvh = vheat.new_zeros(len(kk)) if has_gh else vheat
+                ga = vheat.new_zeros(len(kk), dtype=torch.float64) if needs[4] else vheat
+                block = 128
+                coefficient_gpu.scatter_corner_adjoints[(triton.cdiv(kernels.numel(), block),)](inverse,
+                    gh.contiguous() if has_gh else vheat, gm.contiguous() if needs[4] else vheat, gvh, ga,
+                    kernels.numel(), has_gh, needs[4], block, num_warps=4)
+                pointers = [g if g is not None else vheat for g in gradients[:4]]
+                gs = gradients[4] if needs[4] else vheat
+                # Unique keys are kernel-major, so each kernel owns one contiguous range.
+                # Lower bounds also cover empty kernels without histogram atomics.
+                boundaries = torch.arange(len(phi)+1, device=phi.device)
+                offsets = torch.searchsorted(kk, boundaries)
+                _, dim, _, _, _, is0, is1, _, bd = pair_constants
+                coefficient_gpu.vertex_heat_backward_segmented[(len(phi),)](offsets, kv, gi, gw,
+                    decay, phi, norm, evec, vheat, gvh, *pointers, ga, source, embedding, gs,
+                    *heat_constants, *needs[:4], dim, is0, is1, bd, has_gh, needs[4], SHARED_BACKWARD_CHUNK,
+                    num_warps=SHARED_WARPS['heat_backward'], enable_fp_fusion=False)
+        return None, None, None, *gradients, None, None, None
+
+
 def fused_coefficients(vertices, kernels, state, eigen, *, layout='serial', profile=False):
     """Exact same intrinsic formulation; float32 outputs, first-order gradients.
 
@@ -203,7 +296,7 @@ def fused_coefficients(vertices, kernels, state, eigen, *, layout='serial', prof
     archive/embedding are fixed, as in native HKTex. Their gradients and higher
     derivatives are explicitly unsupported.
     """
-    if layout not in ('serial', 'parallel'):
+    if layout not in ('serial', 'parallel', 'shared'):
         raise ValueError('Unknown coefficient layout')
     tensors = (state.grid_weights, state.decay, state.phi, state.normalizer,
                state.embedding, eigen._eigen_vec_knn, eigen._iso_embeddings)
@@ -225,5 +318,8 @@ def fused_coefficients(vertices, kernels, state, eigen, *, layout='serial', prof
         raise ValueError('Invalid live source-state shapes')
     if vertices.shape != (kernels.numel(), 3) or state.embedding.shape[0] != state.phi.shape[0]:
         raise ValueError('Invalid coefficient/source geometry')
+    if layout == 'shared':
+        return _SharedCoefficients.apply(vertices.contiguous(), kernels.contiguous(), state.grid_ids.contiguous(),
+            *(t.contiguous() for t in tensors[:5]), eigen._eigen_vec_knn, eigen._iso_embeddings, profile)
     return _Coefficients.apply(vertices.contiguous(), kernels.contiguous(), state.grid_ids.contiguous(),
         *(t.contiguous() for t in tensors[:5]), eigen._eigen_vec_knn, eigen._iso_embeddings, layout=='parallel', profile)

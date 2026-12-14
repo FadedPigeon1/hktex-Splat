@@ -1,58 +1,23 @@
 """Manage portable experiment inputs, preservation checks and unique outputs.
 
 Shared training/benchmark I/O and scheduler-independent NVIDIA GPU checks.
-Main API: configure_cache, gpu_guard, unique_output, write_json."""
+Main API: configure_cache, gpu_guard, VIEWS, HELDOUT_VIEWS."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
-import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import uuid
 import warnings
 
 HERE = Path(__file__).resolve().parents[2] / "experiments/converse_heat_kernel_splatting"
 ROOT = HERE.parents[1]
-PREVIOUS = ROOT / "experiments/converse_renderer_comparison"
 MESH = ROOT / "data/converse/prepared/converse__free.glb"
 SPECTRAL = MESH.with_name("converse__free_eigen_albo_principal_curvatures.pt")
 CAMERAS = ROOT / "data/converse/cameras.json"
 VIEWS = ("top", "side", "three_quarter", "logo_closeup")
-
-
-def install_import_paths():
-    for directory in (ROOT, ROOT / "scripts", ROOT / "experiments/converse_fidelity", PREVIOUS):
-        if str(directory) not in sys.path:
-            sys.path.append(str(directory))
-
-
-def read_json(path):
-    return json.loads(Path(path).read_text())
-
-
-def write_json(path, value, update=False):
-    """Exclusive by default; updates allowed only for this invocation's manifest."""
-    path = Path(path)
-    data = (json.dumps(value, indent=2, allow_nan=False)+"\n").encode()
-    if not update:
-        with path.open("xb") as stream:
-            stream.write(data)
-        return
-    fd, temporary = tempfile.mkstemp(prefix=".manifest_", dir=path.parent)
-    with os.fdopen(fd, "wb") as stream:
-        stream.write(data)
-    os.replace(temporary, path)
-
-
-def unique_output(prefix):
-    results = Path(os.environ.get("HKTEX_RUN_ROOT", HERE / "results"))
-    results.mkdir(parents=True, exist_ok=True)
-    path = results / (prefix+"_"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ_")+uuid.uuid4().hex[:10])
-    path.mkdir(exist_ok=False)
-    return path
+HELDOUT_VIEWS = ("heldout_left", "heldout_right")
 
 
 def configure_cache(run_name, root=Path("/tmp/hktex_heat_kernel_splatting"), *, compiled_namespace=None):

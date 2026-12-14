@@ -1,7 +1,9 @@
 """Build camera-space targets for HKTex and HKS training and evaluation.
 
 CameraSupervision rasterizes the fixed mesh, samples target RGB at visible
-pixels and optionally applies lighting. validation_subset preserves pixel
+pixels and optionally applies lighting. With lit image views (LitViews) and
+lighting mode 'precomputed', each batch also carries data['shading'], the
+per-pixel shading multiplier gathered exactly like data['colour']. validation_subset preserves pixel
 locations when a correctness check uses only part of a frame.
 """
 import time
@@ -14,6 +16,7 @@ import torch
 
 
 def cpu_array(value):
+    """NumPy array of a tensor (detached, on CPU) or of an array-like."""
     return value.detach().cpu().numpy() if isinstance(value, torch.Tensor) else np.asarray(value)
 
 
@@ -24,7 +27,7 @@ class CameraSupervision(torch.utils.data.IterableDataset):
                  *, target_backend='cpu', target_sampler=None, max_texture_bytes=512*1024**2,
                  visibility='fresh', visibility_cache_bytes=64*1024**2,
                  raster_backend='cpu', raster_near=.01, lighting=None, camera_path=None,
-                 fused_raster_io=False):
+                 fused_raster_io=False, image_views=None):
         super().__init__()
         from hktex_splatting.rendering.cameras import cameras
         self.original, self.cfg, self.tex_img = original, original.cfg, original.tex_img
@@ -46,7 +49,8 @@ class CameraSupervision(torch.utils.data.IterableDataset):
 
         self.lighting = dict(lighting or {'mode': 'none'})
         self._lighting_normals = {}
-        if self.lighting['mode'] != 'none':
+        # Precomputed shading arrives per pixel with the image targets; no normals needed.
+        if self.lighting['mode'] not in ('none', 'precomputed'):
             corners = np.asarray(self.mesh.vertices)[np.asarray(self.mesh.faces)]
             normals = np.cross(corners[:, 1]-corners[:, 0], corners[:, 2]-corners[:, 0])
             self._face_normals = (normals/np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)).astype(np.float32)
@@ -65,8 +69,25 @@ class CameraSupervision(torch.utils.data.IterableDataset):
             self.raster = BVHRaster(np.asarray(self.mesh.vertices), np.asarray(self.mesh.faces))
         else:
             raise ValueError('Unknown camera raster backend')
-        self.cameras = cameras(path=camera_path, resolution=resolution)
-        self.views = views
+        # Image mode: cameras and target pixels come from an ImageViews set, not the texture.
+        self.image_views = image_views
+        if image_views is not None:
+            if raster_backend != 'nvdiffrast' or target_backend != 'gpu':
+                raise ValueError('Image targets require the nvdiffrast raster and GPU targets')
+            lit = hasattr(image_views, 'shading')
+            if lit and self.lighting['mode'] != 'precomputed':
+                raise ValueError('Lit image targets with shading require --lighting precomputed')
+            if not lit and self.lighting['mode'] != 'none':
+                raise ValueError('Image targets already contain their lighting; use --lighting none')
+            if image_views.resolution != resolution:
+                raise ValueError('Image targets were loaded at a different resolution')
+            self.cameras = dict(image_views.cameras)
+            self.views = tuple(image_views.names)
+        else:
+            if self.lighting['mode'] == 'precomputed':
+                raise ValueError('Precomputed lighting requires lit image targets with per-pixel shading')
+            self.cameras = cameras(path=camera_path, resolution=resolution)
+            self.views = views
         if visibility not in ('fresh','reuse') or visibility_cache_bytes < 1:
             raise ValueError('Invalid visibility policy/budget')
         self.visibility, self.visibility_cache_bytes = visibility, visibility_cache_bytes
@@ -137,7 +158,11 @@ class CameraSupervision(torch.utils.data.IterableDataset):
     @torch.no_grad()
     def shade_target(self, batch, name):
         """Prepare fixed face normals/current view directions and shared lit targets."""
-        if self.lighting['mode'] == 'none':
+        if self.lighting['mode'] in ('none', 'precomputed'):
+            if self.lighting.get('view_dependence'):
+                # Camera position minus surface point (normalised mesh space), as for lit modes.
+                colour = batch['colour']
+                batch['lighting_view'] = colour.new_tensor(self.cameras[name]['position'])-batch['pos'].to(colour)
             return batch
         start = time.perf_counter()
         from hktex_splatting.rendering.reference_mesh import shade_batch
@@ -162,18 +187,52 @@ class CameraSupervision(torch.utils.data.IterableDataset):
             ids, bary, key = self.visibility_buffers(name)
             start = time.perf_counter()
             if self.raster_backend == 'nvdiffrast':
+                if self.image_views is not None:
+                    # Train only where the image itself is opaque. Dropped pixels
+                    # get id -1 so the HKS surface and the batch stay consistent.
+                    rgb_all, mask_all = self.image_views.device_tensors(ids.device)
+                    view_index = self.image_views.index[name]
+                    ids = torch.where(mask_all[view_index], ids, -1)
                 flat_ids = ids.flatten()
                 pixels = torch.where(flat_ids >= 0)[0]
                 if not len(pixels):
                     raise ValueError('Camera frame has no visible mesh pixels')
                 fi = flat_ids[pixels]
                 bc = bary.reshape(-1, 3)[pixels]
-                colour = self.target_sampler.sample_device(fi, bc)
+                if self.image_views is not None:
+                    colour = rgb_all[view_index].reshape(-1, 3)[pixels]
+                else:
+                    colour = self.target_sampler.sample_device(fi, bc)
                 pos = (self.device_vertices[self.device_faces[fi]] * bc[:, :, None]).sum(1)
                 self.target_seconds += time.perf_counter() - start
                 batch = dict(pos=pos, face_id=fi, bary=bc, colour=colour,
                     _camera_ids=ids, _camera_bary=bary, _camera_pixels=pixels, _camera_device=True,
                     _camera_frame=dict(view=name, index=index, camera=self.cameras[name].copy()))
+                if self.lighting['mode'] == 'precomputed':
+                    # Same pixel gather as the target colour, so rows stay aligned.
+                    if self.lighting.get('learn'):
+                        # Learned lighting: shade_batch forms basis @ current coefficients.
+                        basis = self.image_views.device_basis(ids.device)
+                        batch['shading_basis'] = basis[view_index].reshape(-1, basis.shape[-1])[pixels]
+                        batch['preset_index'] = torch.full((len(pixels),), int(self.image_views.preset_index[view_index]),
+                                                           dtype=torch.long, device=ids.device)
+                        if self.image_views.light_visibility is not None:
+                            # Learned light geometry: surface samples + current shadow bits per row.
+                            geometry, camera = self.image_views.light_geometry, int(self.image_views.camera_index[view_index])
+                            visibility = self.image_views.light_visibility
+                            batch['surface_position'] = geometry['position'][camera].reshape(-1, 3)[pixels]
+                            batch['surface_normal'] = geometry['normal'][camera].reshape(-1, 3)[pixels]
+                            batch['light_visibility'] = visibility[view_index].reshape(len(flat_ids), visibility.shape[-1])[pixels]  # explicit rows: zero-light presets
+                            if 'view' in geometry:  # principled material: per-pixel direction towards the camera
+                                batch['surface_view'] = geometry['view'][camera].reshape(-1, 3)[pixels]
+                            if geometry.get('sub') is not None:  # sub-pixel rays [V, R*R, S, ...], flat per-row keys
+                                for key, value in geometry['sub'].items():
+                                    batch['surface_sub_'+key] = value[camera][pixels]
+                            if 'material_raw' in geometry:  # injected per-pixel material (raw channels, e.g. GT AOVs)
+                                raw = geometry['material_raw']
+                                batch['material_raw_injected'] = raw[camera].reshape(-1, raw.shape[-1])[pixels]
+                    else:
+                        batch['shading'] = self.image_views.device_shading(ids.device)[view_index].reshape(-1, 3)[pixels]
             else:
                 mask = ids >= 0
                 if not mask.any():

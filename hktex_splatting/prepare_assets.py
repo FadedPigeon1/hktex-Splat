@@ -12,7 +12,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from hktex_splatting.utils.experiment_io import ROOT, MESH, SPECTRAL, CAMERAS, VIEWS
+from hktex_splatting.utils.experiment_io import ROOT, MESH, SPECTRAL, CAMERAS, VIEWS, gpu_guard
 
 MESH_SHA256 = "bbbd2d5a292f49c98aafa227196f7abec42349bfdf47755b39865cfb50d845cd"
 CONFIG = ROOT / "splatting_script/configs/converse_training.yaml"
@@ -27,7 +27,15 @@ def asset_paths(name):
         'piggy': ('piggy_bank', '3a3007dfdaddf9c3879a0fc9f3fb8296daec7ab06218c76e5f086c46eb41b091'),
         'teapot': ('teapot', '50031dfc6e66e288dbabef834dcad078257801d8267f271f22d16f029977da6d'),
         'basketball': ('basketball', 'fb899ce585729bd3fb6fd4221099c281b38a5fc9e18dae021c7e9b453c1464cc'),
+        # Reconstructed from Mitsuba images with 2DGS (splatting_script.reconstruction);
+        # placeholder grey texture, appearance learned from the images.
+        'teapot_recon': ('teapot_recon', 'e5783b5b6578eb7f408e47dc6e19fe304afb97efb66ff29f12c69f1024180455'),
     }
+    record = ROOT / f'data/{name}/asset.json'
+    if name not in assets and record.is_file():
+        # Written by splatting_script.reconstruction.photos_to_hks for meshes it reconstructs.
+        data = json.loads(record.read_text())
+        assets[name] = (data['stem'], data['mesh_sha256'])
     if name not in assets:
         raise ValueError(f'Unknown recorded mesh asset: {name}')
     stem, checksum = assets[name]
@@ -39,6 +47,7 @@ def asset_paths(name):
 
 
 def digest(path):
+    """Return the SHA-256 hex digest of a file, read in 1 MiB blocks."""
     h = hashlib.sha256()
     with Path(path).open("rb") as stream:
         for block in iter(lambda: stream.read(1024*1024), b""):
@@ -85,7 +94,6 @@ def precompute(*, mesh_path=MESH, spectral=SPECTRAL, config_path=CONFIG):
             raise FileExistsError(f"Spectral archive path is not a file: {spectral}")
         print(f"Existing archive preserved: {spectral}; run the GPU correctness gate before use")
         return
-    from hktex_splatting.utils.experiment_io import gpu_guard
     gpu_guard()
     import torch
     if not torch.cuda.is_available():
@@ -115,8 +123,11 @@ def precompute(*, mesh_path=MESH, spectral=SPECTRAL, config_path=CONFIG):
 
 
 def main(argv=None):
+    """Preview, check or apply asset preparation; return a process exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--asset', choices=('converse','piggy','teapot','basketball'), default='converse')
+    recorded = sorted(p.parent.name for p in (ROOT / 'data').glob('*/asset.json'))
+    parser.add_argument('--asset', choices=('converse','piggy','teapot','basketball','teapot_recon', *recorded),
+                        default='converse')
     parser.add_argument("--mesh", type=Path, help="Downloaded matching GLB; original file is preserved")
     parser.add_argument("--check", action="store_true", help="CPU-only input/path/checksum checks")
     parser.add_argument("--precompute", action="store_true", help="Explicitly generate the spectral archive; potentially expensive")

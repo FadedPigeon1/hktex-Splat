@@ -1,4 +1,4 @@
-"""Group matched renderer comparisons, profiling and report readers.
+"""Group result-producing benchmarks; no work starts at import.
 
-Benchmarking/profiling and controlled training; no work starts at import.
-Main API: renderer_comparison, pipeline_workflow, pipeline_profile, pipeline_report."""
+Main API: compare_ray_training (Mitsuba vs HKS), compare_rendering (render-only),
+camera_scaling (resolution sweep over train_surface)."""

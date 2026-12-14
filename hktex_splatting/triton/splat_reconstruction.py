@@ -1,8 +1,11 @@
-"""Reconstruct HKS RGB and differentiate selected contributions.
+"""Reconstruct HKS RGB (+ optional raw material channels) and differentiate selected contributions.
+
+reconstruct/splat_backward take C output channels (default 3); only the first
+CLAMPED=3 (base colour) are clamped to [0,1], later channels are raw material.
 
 Rendering/training uses these RGB, color, heat and filter adjoints with runtime
 pair bounds to avoid recompiling when the supported pair count changes.
-Main API: reconstruct, reconstruct_backward, emit_backward."""
+Main API: reconstruct, splat_backward, material_lighting_forward/backward."""
 import triton
 import triton.language as tl
 from triton.language.extra.cuda import libdevice
@@ -73,40 +76,50 @@ def material_lighting_backward(ALBEDO, MULTIPLIER, GRAD, RESULT, N, BLOCK: tl.co
 
 @triton.jit(do_not_specialize=["PAIRS", "N"], do_not_specialize_on_alignment=["PAIRS", "N"])
 def reconstruct(STATE_ENTRY,STATE_WEIGHT,KERNELS,COLORS,BASE,FACE_IDS,RGB,
-                N,PAIRS,S:tl.constexpr):
+                N,PAIRS,S:tl.constexpr,C:tl.constexpr=3,CLAMPED:tl.constexpr=3):
+    # C output channels per kernel/pixel; the first CLAMPED (base colour) are
+    # clamped to [0,1] like native HKTex, the rest (raw material) are not.
     pixel=tl.program_id(0);lane=tl.arange(0,S)
     entry=tl.load(STATE_ENTRY+pixel*S+lane);w=tl.load(STATE_WEIGHT+pixel*S+lane)
     valid=(entry>=0)&(entry<PAIRS)&(w>0)
     source=tl.load(KERNELS+entry,valid,0)
     den=tl.maximum(tl.sum(w,0),1.)
     foreground=tl.load(FACE_IDS+pixel)>=0
-    for c in tl.static_range(3):
-        color=tl.load(COLORS+source*3+c,valid,0.)
+    for c in tl.static_range(C):
+        color=tl.load(COLORS+source*C+c,valid,0.)
         value=tl.load(BASE+c)+tl.sum(w*color,0)/den
-        tl.store(RGB+pixel*3+c,tl.where(foreground,tl.minimum(tl.maximum(value,0.),1.),0.))
+        if c<CLAMPED:
+            tl.store(RGB+pixel*C+c,tl.where(foreground,tl.minimum(tl.maximum(value,0.),1.),0.))
+        else:
+            tl.store(RGB+pixel*C+c,tl.where(foreground,value,0.))
 
 
 @triton.jit
 def reconstruction_adjoint(p, entry, w, KERNELS, COLORS, BASE, IDS, GRAD,
                            GC, GB, PAIRS, S: tl.constexpr,
                            NEED_COLORS: tl.constexpr, NEED_BASE: tl.constexpr,
-                           NEED_WEIGHT: tl.constexpr):
+                           NEED_WEIGHT: tl.constexpr, C: tl.constexpr=3,
+                           CLAMPED: tl.constexpr=3):
     valid = (entry >= 0) & (entry < PAIRS) & (w > 0)
     k = tl.load(KERNELS+entry, valid, 0)
     total = tl.sum(w, 0)
     den = tl.maximum(total, 1.)
     foreground = tl.load(IDS+p) >= 0
     dw = tl.full((S,), 0., tl.float32)
-    for c in tl.static_range(3):
-        color = tl.load(COLORS+k*3+c, valid, 0.)
+    for c in tl.static_range(C):
+        color = tl.load(COLORS+k*C+c, valid, 0.)
         numerator = tl.sum(w*color, 0)
         pre = tl.load(BASE+c)+numerator/den
-        # Inclusive endpoints match torch.clamp's chosen subgradient.
-        g = tl.load(GRAD+p*3+c)*foreground*(pre >= 0.)*(pre <= 1.)
+        if c < CLAMPED:
+            # Inclusive endpoints match torch.clamp's chosen subgradient.
+            g = tl.load(GRAD+p*C+c)*foreground*(pre >= 0.)*(pre <= 1.)
+        else:
+            # Raw material channels are unclamped: identity adjoint.
+            g = tl.load(GRAD+p*C+c)*foreground
         if NEED_BASE:
             tl.atomic_add(GB+c, g)
         if NEED_COLORS:
-            tl.atomic_add(GC+k*3+c, g*w/den, valid)
+            tl.atomic_add(GC+k*C+c, g*w/den, valid)
         if NEED_WEIGHT:
             dw += g*(color/den-tl.where(total >= 1., numerator/(den*den), 0.))
     return tl.where(valid, dw, 0.)
@@ -171,49 +184,20 @@ def emission_adjoint(p, entry, upstream, BARY, KERNELS, HEAT, METRIC, EPS, SHARP
 
 
 @triton.jit(do_not_specialize=["PAIRS"], do_not_specialize_on_alignment=["PAIRS"])
-def reconstruct_backward(SE, SW, KERNELS, COLORS, BASE, IDS, GRAD,
-                         GW, GC, GB, PAIRS, S: tl.constexpr,
-                         NEED_COLORS: tl.constexpr, NEED_BASE: tl.constexpr,
-                         NEED_WEIGHT: tl.constexpr):
-    p = tl.program_id(0)
-    lane = tl.arange(0, S)
-    entry = tl.load(SE+p*S+lane)
-    w = tl.load(SW+p*S+lane)
-    dw = reconstruction_adjoint(p, entry, w, KERNELS, COLORS, BASE, IDS, GRAD,
-                                GC, GB, PAIRS, S, NEED_COLORS, NEED_BASE, NEED_WEIGHT)
-    if NEED_WEIGHT:
-        tl.store(GW+p*S+lane, dw)
-
-
-@triton.jit(do_not_specialize=["PAIRS"], do_not_specialize_on_alignment=["PAIRS"])
-def emit_backward(SE, GW, BARY, KERNELS, HEAT, METRIC, EPS, SHARP,
-                  GH, GM, GE, GS, PAIRS, S: tl.constexpr,
-                  SIGMA: tl.constexpr, DIST_EPS: tl.constexpr, POWER: tl.constexpr,
-                  NEED_HEAT: tl.constexpr, NEED_METRIC: tl.constexpr,
-                  NEED_EPS: tl.constexpr, NEED_SHARP: tl.constexpr):
-    p = tl.program_id(0)
-    lane = tl.arange(0, S)
-    entry = tl.load(SE+p*S+lane)
-    dw = tl.load(GW+p*S+lane)
-    emission_adjoint(p, entry, dw, BARY, KERNELS, HEAT, METRIC, EPS, SHARP,
-                     GH, GM, GE, GS, PAIRS, SIGMA, DIST_EPS,
-                     NEED_HEAT, NEED_METRIC, NEED_EPS, NEED_SHARP)
-
-
-@triton.jit(do_not_specialize=["PAIRS"], do_not_specialize_on_alignment=["PAIRS"])
 def splat_backward(SE, SW, BARY, KERNELS, HEAT, METRIC, EPS, SHARP, COLORS, BASE,
                    IDS, GRAD, GH, GM, GE, GS, GC, GB, PAIRS, S: tl.constexpr,
                    SIGMA: tl.constexpr, DIST_EPS: tl.constexpr,
                    NEED_HEAT: tl.constexpr, NEED_METRIC: tl.constexpr,
                    NEED_EPS: tl.constexpr, NEED_SHARP: tl.constexpr,
-                   NEED_COLORS: tl.constexpr, NEED_BASE: tl.constexpr):
+                   NEED_COLORS: tl.constexpr, NEED_BASE: tl.constexpr,
+                   C: tl.constexpr=3, CLAMPED: tl.constexpr=3):
     p = tl.program_id(0)
     lane = tl.arange(0, S)
     entry = tl.load(SE+p*S+lane)
     w = tl.load(SW+p*S+lane)
     need_weight: tl.constexpr = NEED_HEAT or NEED_METRIC or NEED_EPS or NEED_SHARP
     dw = reconstruction_adjoint(p, entry, w, KERNELS, COLORS, BASE, IDS, GRAD,
-                                GC, GB, PAIRS, S, NEED_COLORS, NEED_BASE, need_weight)
+                                GC, GB, PAIRS, S, NEED_COLORS, NEED_BASE, need_weight, C, CLAMPED)
     if need_weight:
         emission_adjoint(p, entry, dw, BARY, KERNELS, HEAT, METRIC, EPS, SHARP,
                          GH, GM, GE, GS, PAIRS, SIGMA, DIST_EPS,

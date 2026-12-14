@@ -143,8 +143,10 @@ def worker(args):
             from hktex_splatting.rendering.cuda_mesh_raster import CudaMeshRaster
             from hktex_splatting.training.surface_adapter import surface_forward
             raster=CudaMeshRaster(data.mesh.vertices,data.mesh.faces,near=args.near)
-            trainer.surface_options=dict(surface_adapter='direct',selector_merge='row-radix',support_pruning='none',
-                support_cap=128,max_contributions=args.max_contributions,max_buffer_mib=args.max_buffer_mib,density_policy='original')
+            # Explicit HKS support mode for the direct surface adapter.
+            trainer.surface_options=dict(surface_adapter='direct',support_domain=args.support_domain,
+                footprint_tau=args.footprint_tau,corner_evaluation=args.corner_evaluation,
+                support_cap=128,max_contributions=args.max_contributions,max_buffer_mib=args.max_buffer_mib)
             def draw(c):
                 ids,bary,_=raster.buffers(c)
                 pixels=torch.where(ids.flatten()>=0)[0]
@@ -202,6 +204,8 @@ def main(argv=None):
     p.add_argument('--denoise',action=argparse.BooleanOptionalAction,default=True,help='Original renderer OptiX denoising; HKS remains unlit without denoising')
     p.add_argument('--near',type=float,default=.01)
     p.add_argument('--max-buffer-mib',type=int,default=512);p.add_argument('--max-contributions',type=int,default=16777216)
+    p.add_argument('--support-domain',choices=('footprint','spectral'),default='footprint',help='HKS mode: footprint splatting or spectral (pixel-driven)')
+    p.add_argument('--footprint-tau',type=float,default=1e-2);p.add_argument('--corner-evaluation',choices=('serial','parallel','shared'),default='shared')
     p.add_argument('--output',type=Path,default=ROOT/'experiments'/('render_comparison_'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')))
     p.add_argument('--execute',action='store_true');p.add_argument('--worker',action='store_true',help=argparse.SUPPRESS)
     p.add_argument('--backend',choices=('native','hybrid'),help=argparse.SUPPRESS);p.add_argument('--run-dir',type=Path,help=argparse.SUPPRESS)
@@ -220,10 +224,12 @@ def main(argv=None):
             '--backend',backend,'--run-dir',str(out),'--checkpoint',str(a.checkpoint),'--resolution',str(a.resolution),
             '--frames',str(a.frames),'--warmup',str(a.warmup),'--seed',str(a.seed),'--near',str(a.near),
             '--max-buffer-mib',str(a.max_buffer_mib),'--max-contributions',str(a.max_contributions),
-            '--denoise' if a.denoise else '--no-denoise','--views',*a.views]
+            '--denoise' if a.denoise else '--no-denoise','--views',*a.views,
+            '--support-domain',a.support_domain,'--footprint-tau',str(a.footprint_tau),'--corner-evaluation',a.corner_evaluation]
         if a.samples_per_pixel is not None:command+=['--samples-per-pixel',str(a.samples_per_pixel)]
         jobs.append(dict(backend=backend,output=str(out),command=command))
-    workflow=dict(jobs=jobs,gpu_started=False,equivalent_workloads=False,checkpoint=str(a.checkpoint))
+    workflow=dict(jobs=jobs,gpu_started=False,equivalent_workloads=False,checkpoint=str(a.checkpoint),
+        support_domain=a.support_domain,footprint_tau=a.footprint_tau if a.support_domain=='footprint' else None,corner_evaluation=a.corner_evaluation)
     if not a.execute:print(json.dumps(workflow,indent=2));return 0
     gpu_guard();a.output.mkdir(parents=True,exist_ok=False)
     started_sources=sources();failed=False;identity=None

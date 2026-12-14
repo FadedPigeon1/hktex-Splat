@@ -111,26 +111,29 @@ trainer:
     params:
       model._kernel_locations:
         face_ids: model._kernel_face_ids
+  # Upstream formulas, verbatim from configs/texture_hktex_knn.yaml: the schedule scales
+  # with optim.iters and the kernel cap is 5x trainer.model.n_sources. Identical to the old
+  # literals at 1000 kernels / 5000 updates. train_surface --kernel-budget fixed caps at n_sources.
   density_controllers:
   - density_controller_type: density_controllers.importance_pruning
     args:
-      start_iter: 500
-      prune_interval: 1000
-      accumulation_interval: 250
+      start_iter: ${int:${mul:${optim.iters}, 0.1}}
+      prune_interval: ${int:${mul:${optim.iters}, 0.2}}
+      accumulation_interval: ${int:${mul:${mul:${optim.iters}, 0.2}, 0.25}}
       selection_threshold: 0.0016874044638848424
       contrib_threshold: 0.034241733313642164
-      stop_iter: 2500
+      stop_iter: ${int:${mul:${optim.iters}, 0.5}}
   - density_controller_type: density_controllers.error_based_densification
     args:
-      start_iter: 400
-      densify_interval: 100
-      error_accumulation_interval: 75
+      start_iter: ${int:${mul:${optim.iters}, 0.08}}
+      densify_interval: ${int:${mul:${optim.iters}, 0.02}}
+      error_accumulation_interval: ${int:${mul:${mul:${optim.iters}, 0.02}, 0.75}}
       error_threshold: 0.02372325867109463
       size_threshold: 0.17391363035121932
       split_radius: 0.15
       max_densify_ratio: 0.4
-      max_kernels: 5000
-      stop_iter: 3500
+      max_kernels: ${int:${mul:${trainer.model.n_sources}, 5}}
+      stop_iter: ${int:${mul:${optim.iters}, 0.7}}
 optim:
   iters: 5000
   save_logs: true

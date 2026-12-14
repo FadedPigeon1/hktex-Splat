@@ -64,6 +64,7 @@ class TargetTexture:
         self.device_interpolation_checked = False
 
     def valid(self):
+        """True while the texture and UV buffers are unchanged and read-only."""
         return (len(self.pixels) == len(self._pixels) and
                 self.assignments is self._assignments and self.uv_corners is self._uv_corners and
                 all(a is b for a,b in zip(self.pixels,self._pixels)) and
@@ -121,11 +122,14 @@ class TargetTexture:
         corners=self.device_uv[face_ids.long()]; b=bary.double()
         uv=(b[:,0,None]*corners[:,0]+b[:,1,None]*corners[:,1])+b[:,2,None]*corners[:,2]
         torch._assert_async(torch.isfinite(uv).all(),'Nonfinite target UVs')
-        result=torch.empty((len(face_ids),3),device=self.device,dtype=torch.float32)
-        materials=self.device_materials[face_ids.long()]
-        for index,pixels in enumerate(self.pixels):
-            selected=torch.where(materials==index)[0]
-            result[selected]=nearest_rgb(pixels,uv[selected],self.normalization)
+        if len(self.pixels) == 1:
+            result = nearest_rgb(self.pixels[0], uv, self.normalization)
+        else:
+            result=torch.empty((len(face_ids),3),device=self.device,dtype=torch.float32)
+            materials=self.device_materials[face_ids.long()]
+            for index,pixels in enumerate(self.pixels):
+                selected=torch.where(materials==index)[0]
+                result[selected]=nearest_rgb(pixels,uv[selected],self.normalization)
         if not self.device_interpolation_checked and len(face_ids):
             count=min(1024,len(face_ids))
             expected=self.sample(face_ids[:count].cpu().numpy(),bary[:count].cpu().numpy())

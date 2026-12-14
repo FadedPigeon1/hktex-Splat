@@ -41,9 +41,9 @@ def markdown(rows):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
-    parser.add_argument('--resolutions',type=int,nargs='+',default=[64,128,256])
-    parser.add_argument('--output',type=Path,required=True)
-    parser.add_argument('--execute',action='store_true')
+    parser.add_argument('--resolutions',type=int,nargs='+',default=[64,128,256],help='distinct resolutions, each divisible by 8')
+    parser.add_argument('--output',type=Path,required=True,help='new sweep folder; one subfolder per resolution')
+    parser.add_argument('--execute',action='store_true',help='run the sweep (otherwise print the validated plan); other options go to train_surface')
     args,extra=parser.parse_known_args(argv)
     # These belong to the sweep; reject overrides that would invalidate pairing.
     forbidden=('--output','--resolution','--backend','--worker','--run-dir','--initial-state','--supervision','--visibility','--execute','--verify-only')

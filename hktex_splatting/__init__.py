@@ -10,9 +10,6 @@ _EXPORTS = {
     'TileSurface': ('hktex_splatting.rendering.heat_kernel_splatting', 'TileSurface'),
     'LiveHeatField': ('hktex_splatting.modules.spectral_heat_field', 'LiveHeatField'),
     'SourceState': ('hktex_splatting.modules.spectral_heat_field', 'SourceState'),
-    'PreparedScene': ('hktex_splatting.rendering.splat_autograd', 'PreparedScene'),
-    'splat': ('hktex_splatting.rendering.splat_autograd', 'splat'),
-    'ResidentSupportGeometry': ('hktex_splatting.knn_heat.triangle_kernel_support', 'ResidentSupportGeometry'),
     'ResidentDispatchGeometry': ('hktex_splatting.rendering.resident', 'ResidentDispatchGeometry'),
 }
 __all__ = list(_EXPORTS)

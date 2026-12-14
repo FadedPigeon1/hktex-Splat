@@ -1,0 +1,16 @@
+{
+ "train": {
+  "views": 100,
+  "iou_mean": 0.983755569564311,
+  "iou_min": 0.9798064148794837,
+  "mesh_outside_alpha": 2.6298725157464893e-05,
+  "alpha_outside_mesh": 0.01621858139626378
+ },
+ "test": {
+  "views": 20,
+  "iou_mean": 0.9837927000727544,
+  "iou_min": 0.9799175714094908,
+  "mesh_outside_alpha": 2.1420433885403695e-05,
+  "alpha_outside_mesh": 0.01618626336434018
+ }
+}

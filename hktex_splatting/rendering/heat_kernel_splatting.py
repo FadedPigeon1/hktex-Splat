@@ -1,11 +1,11 @@
 """Triangle-supported, tile-based Heat-Kernel Splatting (HKS) and bounded benchmark correctness oracles.
 
-Rendering/training uses triangle support, corner coefficients and a kernel/tile queue.
+Images are [H, W, C]: C=3 RGB, or 3+K with raw (unclamped) material channels
+appended when the model carries them. Footprint tiles read triangle support and corner coefficients directly. Other paths may use a kernel/tile queue.
 Main API: DirectTileRenderer, TileSurface, triangle_tile_work, _HybridSplat."""
 from contextlib import nullcontext
 from dataclasses import dataclass
 from types import SimpleNamespace
-import copy
 
 import numpy as np
 import torch
@@ -13,6 +13,7 @@ from hktex_splatting.rendering.splat_autograd import _Splat
 
 
 def scope(enabled, name):
+    """Profiling context: enabled.stage() for a stage profiler, else record_function when enabled."""
     prefix = 'spectral::' if name in ('source_state', 'spectral_shading', 'triangle_coefficients') else 'support::'
     if hasattr(enabled, 'stage'): return enabled.stage(prefix+name)
     return torch.profiler.record_function(prefix+'direct_tiles_'+name) if enabled else nullcontext()
@@ -24,7 +25,7 @@ class TileSurface:
     Camera rasterization happens outside this object. Rebuild after changing
     camera, mesh, spectral embedding or visibility. No geometry gradients.
     """
-    def __init__(self, faces, embedding, face_ids, bary, tile_size=8, *, positions=None, depth=None, camera=None):
+    def __init__(self, faces, embedding, face_ids, bary, tile_size=8):
         ids, b = np.asarray(face_ids), np.asarray(bary)
         if (ids.ndim != 2 or ids.dtype.kind not in 'iu' or
                 b.shape != (*ids.shape, 3) or tile_size not in (1, 2, 4, 8, 16) or
@@ -38,11 +39,8 @@ class TileSurface:
         if faces.device != embedding.device or embedding.requires_grad or faces.requires_grad:
             raise ValueError('Expected fixed mesh and embedding on one device')
         self.shape, self.tile_size = ids.shape, tile_size
-        if camera is not None and (camera.get('height') != ids.shape[0] or camera.get('width') != ids.shape[1]):
-            raise ValueError('Camera dimensions differ from the visibility snapshot')
         self._ids_cpu, self._bary_cpu = ids.copy(), b.copy()
         self._ids_cpu.flags.writeable = self._bary_cpu.flags.writeable = False
-        self.camera = copy.deepcopy(camera)
         self.faces, self.embedding = faces, embedding
         self._versions = (faces._version, embedding._version)
         self.pixels = torch.as_tensor(np.flatnonzero(foreground), device=embedding.device)
@@ -72,10 +70,6 @@ class TileSurface:
         self.tile_lengths = torch.as_tensor(lengths, device=embedding.device)
         self.active_tile_count = int((lengths > 0).sum())
         self.face_ids = fi
-        self.positions = (None if positions is None else
-                          (positions[self.vertices]*self.bary[:, :, None]).sum(1).detach())
-        self.depth = (None if depth is None else
-                      torch.as_tensor(np.asarray(depth)[foreground].copy(), device=embedding.device))
         self.active = torch.bincount(self.tiles, minlength=self.tile_count) > 0
         self._buffer_names = ('vertices', 'bary', 'queries', 'pixels', 'tiles', 'active',
                               'tile_pixels', 'tile_lengths', 'face_ids', 'active_ordinals')
@@ -83,6 +77,7 @@ class TileSurface:
         self._buffer_versions = tuple(t._version for t in self._buffers)
 
     def valid(self):
+        """True while the mesh, embedding and snapshot buffers are unchanged."""
         return (self._versions == (self.faces._version, self.embedding._version) and
                 all(getattr(self, name) is t for name,t in zip(self._buffer_names, self._buffers)) and
                 self._buffer_versions == tuple(t._version for t in self._buffers))
@@ -90,17 +85,10 @@ class TileSurface:
 
 @dataclass(frozen=True)
 class KernelTileWork:
+    """Kernel/tile membership and compact work queue for the full-spectrum oracle."""
     membership: torch.Tensor   # [source,tile]; disconnected screen-space regions
     queue: torch.Tensor        # compact live prefix, padded to source*tile capacity
     count: torch.Tensor        # device scalar; no download for dispatch
-
-    @property
-    def counts(self):
-        return self.membership.sum(0)
-
-    @property
-    def device_bytes(self):
-        return sum(t.numel()*t.element_size() for t in (self.membership, self.queue, self.count))
 
 
 @torch.no_grad()
@@ -156,11 +144,7 @@ def _torch_splat_responses(field, state, surface, work, batch):
 
 @dataclass
 class TriangleTileWork:
-    """One current-forward queue; each live key identifies a kernel and tile.
-
-    Each key's sorted entry range holds its supported visible triangles. Pixel
-    record offsets use face support only for addressing, never for scheduling.
-    """
+    """Pixel record offsets and optional kernel/tile queue for this forward."""
     support: object
     surface: object
     keys: torch.Tensor
@@ -169,6 +153,7 @@ class TriangleTileWork:
     entries: torch.Tensor
     pixel_offsets: torch.Tensor
     direct_spectral: bool = False
+    direct_footprint: bool = False
 
     @property
     def kernels(self): return self.support.kernels
@@ -176,42 +161,26 @@ class TriangleTileWork:
     def bary(self): return self.surface.bary
     @property
     def face_ids(self): return self.surface.face_ids
-    @property
-    def counts(self):
-        result = torch.zeros(self.surface.tile_count, device=self.keys.device, dtype=torch.int64)
-        result.scatter_add_(0, self.keys.clamp_min(0) % self.surface.tile_count, (self.keys >= 0).long())
-        return result
-    @property
-    def device_bytes(self):
-        return sum(t.numel()*t.element_size() for t in
-                   (self.keys, self.ranges, self.count, self.entries, self.pixel_offsets))
 
 
 @torch.no_grad()
-def triangle_tile_work(support, geometry, surface, backend='torch', patch_tiles=None,
-                       *, direct_spectral=False):
-    """Group kernel-triangle support incidences by (kernel,tile), not face patches.
-
-    Only the fixed geometry layout is reused. No benchmark reference renderer
-    is invoked. Sort stability leaves each
-    group's coefficient entries in face order for the emitter's lookup.
-    """
+def triangle_tile_work(support, geometry, surface, backend, patch_tiles,
+                       *, direct_spectral=False, direct_footprint=False):
+    """Build per-pixel offsets. Direct tile emitters skip the kernel/tile sort."""
     if not support.valid() or not geometry.valid():
         raise ValueError('Stale hybrid support/visibility')
     k, f = support.kernels, support.entry_faces
     torch._assert_async(((k >= 0) & (k < support.source_count)).all(), 'Invalid support kernel ID')
     torch._assert_async(((f[1:] > f[:-1]) | ((f[1:] == f[:-1]) & (k[1:] > k[:-1]))).all(),
                         'Duplicate or unordered kernel/triangle support')
-    if direct_spectral:
+    if direct_spectral or direct_footprint:
         counts = support.counts[surface.face_ids]
         offsets = torch.cat((counts.new_zeros(1), counts.cumsum(0)))
         empty = k.new_empty(0)
         return TriangleTileWork(support, surface, empty, empty.reshape(0, 2),
-                                k.new_zeros(()), empty, offsets, True)
+                                k.new_zeros(()), empty, offsets, direct_spectral, direct_footprint)
     # CSR already has ascending faces. One stable kernel/tile key sort is
     # sufficient; sorting kernels first would add redundant per-step work.
-    if patch_tiles is None:
-        patch_tiles = torch.as_tensor(np.array(geometry.geometry._layout.patch_tiles, copy=True), device=k.device)
     # Coarse faces spanning many tiles retain the vectorized reference expansion.
     # This chooses a scheduling implementation, without capping any support.
     if backend == 'triton' and len(k) and support.tasks <= 8*len(k):
@@ -249,6 +218,15 @@ def triangle_tile_work(support, geometry, surface, backend='torch', patch_tiles=
     pixel_offsets = torch.cat((counts.new_zeros(1), counts.cumsum(0)))
     return TriangleTileWork(support, surface, queue, ranges, count, entries,
                             pixel_offsets)
+
+
+def clamp_colour_channels(value, colour_channels=3):
+    """Clamp base colour to [0,1] as native HKTex; raw material channels stay unclamped.
+
+    For a plain RGB field (C=3) this is exactly value.clamp(0, 1)."""
+    if value.shape[-1] == colour_channels:
+        return value.clamp(0, 1)
+    return torch.cat((value[..., :colour_channels].clamp(0, 1), value[..., colour_channels:]), -1)
 
 
 def _hybrid_eager(field, heat, metric, work, inner):
@@ -289,11 +267,13 @@ def _hybrid_eager(field, heat, metric, work, inner):
         re, rw = re.gather(1, order), rw.gather(1, order)
     picked = rw.detach().argsort(dim=1, descending=True, stable=True)[:, :min(inner, width)]
     se, sw = re.gather(1, picked), rw.gather(1, picked)
-    colors = heat.new_zeros((*se.shape, 3))
+    channels = model._mean_colour.shape[1]
+    colors = heat.new_zeros((*se.shape, channels))
     if len(support.kernels):
         source = support.kernels[se.clamp_min(0)].long()
         colors = model.kernel_colours[source]*((se >= 0) & (sw > 0))[:, :, None]
-    rgb = (model._mean_colour+(sw[:, :, None]*colors).sum(1)/sw.sum(1, keepdim=True).clamp_min(1)).clamp(0, 1)
+    rgb = model._mean_colour+(sw[:, :, None]*colors).sum(1)/sw.sum(1, keepdim=True).clamp_min(1)
+    rgb = clamp_colour_channels(rgb)
     work.selected_entries, work.selected_weights = se, sw
     work.record_entries = torch.where(keep, entries, -1)
     work.responses = torch.where(keep, response, 0.)
@@ -308,7 +288,7 @@ class _HybridSplat(_Splat):
         from hktex_splatting.triton.heat_kernel_splatting import hybrid_forward
         rgb, se, sw = hybrid_forward(h, gram, c, b, ep, sh, scene, inner_k, sig, eps)
         ctx.save_for_backward(h, gram, c, b, ep, sh, se, sw, scene.kernels, scene.bary, scene.face_ids)
-        ctx.recipe, ctx.runtime_counts = (sig, eps, power), True
+        ctx.recipe = (sig, eps, power)
         ctx.fused_backward = True
         return rgb
 
@@ -323,9 +303,10 @@ def _hybrid_device(heat, metric, colors, base, epsilon, sharpness, work, inner, 
 class DirectTileRenderer:
     """Main triangle-supported, tile-based Heat-Kernel Splatting API.
 
-    Triangle support and coefficients are refreshed every call, then grouped
-    by kernel/tile for emission. Backward fuses the selected contribution adjoints.
-    oracle/full_reference are bounded correctness diagnostics, not backends.
+    Triangle support and coefficients are refreshed every call. Footprint tiles
+    read each visible face's support directly. Backward uses the selected entries.
+    full_reference is a bounded correctness diagnostic, not a backend; the eager
+    reduction is reached with splat_backend='torch'.
     The compatibility value selection='hybrid' selects this HKS implementation.
     Gaussian attenuation here weights intrinsic distances; the primitives are
     spectral heat kernels.
@@ -333,7 +314,7 @@ class DirectTileRenderer:
     def __init__(self, field, surface, *, pixel_batch=256,
                  max_bin_bytes=512*1024**2, profile=False, selection='hybrid',
                  splat_backend='auto', max_contributions=16777216,
-                 support_cap=0, support_debug_dir=None):
+                 support_cap=0):
         if field.mesh.faces is not surface.faces or field.eigen._iso_embeddings is not surface.embedding:
             raise ValueError('Surface belongs to another field')
         cfg = field.eigen.faiss_index.config
@@ -351,9 +332,7 @@ class DirectTileRenderer:
         self.field, self.surface = field, surface
         self._mesh_vertices, self._mesh_version = field.mesh.verts, field.mesh.verts._version
         self.pixel_batch, self.max_bin_bytes, self.profile = pixel_batch, max_bin_bytes, profile
-        self.selection = selection
         self.max_contributions, self.support_cap = max_contributions, support_cap
-        self.support_debug_dir = support_debug_dir
         self.splat_backend = ('triton' if surface.embedding.is_cuda else 'torch') if splat_backend == 'auto' else splat_backend
         self._archive = field.eigen._eigen_vec_knn
         self._archive_version = self._archive._version
@@ -371,32 +350,27 @@ class DirectTileRenderer:
             self.hybrid_geometry = sample_dispatch
             self.hybrid_patch_tiles = sample_dispatch.patch_tiles
         self._hybrid_patch_version = self.hybrid_patch_tiles._version
-        # The field owns fixed connectivity; current source-face support is fresh.
+        # The field owns the fixed support geometry; per-forward pairs are fresh.
         self.hybrid_support=getattr(field,'kernel_surface_support',None)
         if self.hybrid_support is None:
-            from hktex_splatting.knn_heat.triangle_kernel_support import KernelSurfaceSupport
-            self.hybrid_support=KernelSurfaceSupport(field.mesh.faces,surface.embedding,
-                max_bytes=max_bin_bytes)
-            field.kernel_surface_support=self.hybrid_support
-        self.hybrid_support.visible=torch.unique(surface.face_ids,sorted=True)
+            raise ValueError('Hybrid rendering needs the field\'s KernelSurfaceSupport (spectral or footprint)')
 
-    def __call__(self, *, diffusion_time=None, trace=False, oracle=False, full_reference=False, contributions=False):
+    def __call__(self, *, diffusion_time=None, trace=False, full_reference=False, contributions=False):
         if contributions and (trace or full_reference):
             raise ValueError('Compact contributions require hybrid rendering without full tracing')
         f, g = self.field, self.surface
-        m, e = f.model, f.eigen
+        e = f.eigen
         if (not g.valid() or f.mesh.faces is not g.faces or e._iso_embeddings is not g.embedding or
                 f.mesh.verts is not self._mesh_vertices or f.mesh.verts._version != self._mesh_version or
                 e._eigen_vec_knn is not self._archive or self._archive._version != self._archive_version):
             raise ValueError('Mesh/embedding changed; rebuild TileSurface')
         if full_reference:
-            return self._splat(diffusion_time, trace, True)
+            return self._splat(diffusion_time, trace)
         if self.hybrid_patch_tiles._version != self._hybrid_patch_version:
             raise ValueError('Hybrid tile geometry changed; rebuild the snapshot')
-        return self._hybrid(diffusion_time, trace, oracle, contributions=contributions)
+        return self._hybrid(diffusion_time, trace, contributions=contributions)
 
-
-    def _splat(self, diffusion_time, trace, oracle):
+    def _splat(self, diffusion_time, trace):
         f, g = self.field, self.surface
         m, e = f.model, f.eigen
         n, p = m.N_sources, len(g.pixels)
@@ -433,8 +407,9 @@ class DirectTileRenderer:
                         distances=None, weights=None)
             value, _, top, weights = m.diffuse_heat_kernels(proxy, info)
             colors = m(value)
-        rgb = m._mean_colour.sum()*0+g.queries.new_zeros((g.shape[0]*g.shape[1], 3))
-        rgb = rgb.index_copy(0, g.pixels, colors).reshape(*g.shape, 3)
+        channels = colors.shape[-1]
+        rgb = m._mean_colour.sum()*0+g.queries.new_zeros((g.shape[0]*g.shape[1], channels))
+        rgb = rgb.index_copy(0, g.pixels, colors).reshape(*g.shape, channels)
         if not trace:
             return rgb
         return rgb, dict(bins=work, outer=torch.arange(n, device=g.queries.device).expand(p, -1),
@@ -449,7 +424,7 @@ class DirectTileRenderer:
             contribution_capacity=n*p, backward_records=p*k,
             semantics='all-positive spectral heat then top-k; no native outer-50 preselection')
 
-    def _hybrid(self, diffusion_time, trace, oracle, *, contributions=False):
+    def _hybrid(self, diffusion_time, trace, *, contributions=False):
         from hktex_splatting.rendering.resident import ResidentTopology
         f, g = self.field, self.surface
         m, e = f.model, f.eigen
@@ -458,18 +433,26 @@ class DirectTileRenderer:
         inner = m.cfg.knn_inner_k or 30
         if not 1 <= inner <= 32:
             raise ValueError('Hybrid reconstruction uses the resident 1..32 reduction contract')
-        backend = 'torch' if oracle else self.splat_backend
+        backend = self.splat_backend
         with scope(self.profile, 'source_state'):
-            state = f.sources(diffusion_time, backend='eager' if oracle else None)
+            state = f.sources(diffusion_time)
         torch._assert_async(torch.isfinite(state.embedding).all() & torch.isfinite(state.normalizer).all() &
                             (state.normalizer > 0).all(), 'Invalid live hybrid kernel state')
-        debugger = None
-        if self.support_debug_dir is not None:
-            from hktex_splatting.utils.support_debug import SupportDebugger
-            debugger = SupportDebugger(self.support_debug_dir, f, state, g.camera)
         with scope(self.profile, 'triangle_support'):
             pixel_candidates = None
-            if self.hybrid_support.domain == 'spectral' and getattr(f,'validation_candidates',None) is None:
+            if self.hybrid_support.domain == 'footprint' and getattr(f,'validation_candidates',None) is None:
+                # True kernel-driven splatting: each kernel decides its own
+                # triangle footprint; no per-pixel candidate list is built.
+                hs = self.hybrid_support
+                support, stats = hs.select_footprint(
+                    state.embedding, dispatch_geometry=self.hybrid_geometry,
+                    max_records=self.max_contributions, max_dispatch_bytes=self.max_bin_bytes,
+                    pool_cap=self.support_cap, profile=self.profile, reference=backend == 'torch',
+                    keys_fn=(None if not getattr(f, 'footprint_weight_floor', 0.) else
+                             lambda visible: f.footprint_support_keys(state, hs, visible,
+                                 hs.footprint_radius, f.footprint_weight_floor)),
+                    weight_floor=getattr(f, 'footprint_weight_floor', 0.))
+            elif self.hybrid_support.domain == 'spectral' and getattr(f,'validation_candidates',None) is None:
                 support, pixel_candidates, stats = self.hybrid_support.select_spectral(
                     f.selection_embedding, g, m.cfg.knn_outer_k,
                     dispatch_geometry=self.hybrid_geometry, max_records=self.max_contributions,
@@ -479,24 +462,39 @@ class DirectTileRenderer:
                 support, stats = self.hybrid_support.select(m.kernel_face_ids, self.support_cap,
                     dispatch_geometry=self.hybrid_geometry, max_records=self.max_contributions,
                     max_dispatch_bytes=self.max_bin_bytes,profile=self.profile,
-                    validation_candidates=getattr(f,'validation_candidates',None), reference=backend == 'torch')
+                    validation_candidates=getattr(f,'validation_candidates',None))
         self.last_support_stats=stats
         if (support.fragments*24+support.tasks*112+len(support.kernels)*128+
                 len(g.pixels)*32*16 > self.max_bin_bytes):
             raise MemoryError('Hybrid coefficients/queue/pixel scratch exceed configured budget')
+        if (stats['backend'] == 'kernel_footprint' and getattr(f, 'footprint_rank_prune', False)
+                and len(support.kernels)):
+            # Cheap no-grad coefficients bound each pair's weight over its
+            # triangle. Pairs that can never reach a pixel's top-`inner` are
+            # dropped before the differentiable pass, emit, merge and backward.
+            with scope(self.profile, 'rank_prune'), torch.no_grad():
+                bound_heat, bound_metric = f.coefficients(support, state,
+                    topology=ResidentTopology(support, f.mesh, e._iso_embeddings))
+                support, prune_stats = self.hybrid_support.rank_prune(
+                    support, bound_heat, bound_metric, m.thresholds, m.sharpnesses, inner=inner,
+                    sigma=e.heat_weighting.config.gaussian_std, distance_eps=e.heat_weighting.config.eps,
+                    weighting=e.use_weighting, profile=self.profile)
+                del bound_heat, bound_metric
+            stats = dict(stats, **prune_stats)
+            self.last_support_stats = stats
         with scope(self.profile, 'triangle_coefficients'):
             topology = ResidentTopology(support, f.mesh, e._iso_embeddings)
             heat, metric = f.coefficients(support, state, topology=topology)
-        if debugger is not None:
-            debugger.check(None, support, stage='after_coefficients')
         projection_stats = dict(cutoff=0., extra_dynamic_d2h_bytes=0)
         direct_spectral = (backend == 'triton' and pixel_candidates is not None
                            and pixel_candidates.shape[1] <= 128)
-        setup_stage = 'spectral_pixel_tile_setup' if direct_spectral else 'kernel_triangle_tile_queue'
+        direct_footprint = backend == 'triton' and stats['backend'] == 'kernel_footprint'
+        setup_stage = ('footprint_tile_setup' if direct_footprint else
+                       'spectral_pixel_tile_setup' if direct_spectral else 'kernel_triangle_tile_queue')
         with scope(self.profile, setup_stage):
             work = triangle_tile_work(
                 support, self.hybrid_geometry, g, backend, self.hybrid_patch_tiles,
-                direct_spectral=direct_spectral)
+                direct_spectral=direct_spectral, direct_footprint=direct_footprint)
             work.profile = self.profile
             work.capture_response = trace
             work.pixel_candidates = pixel_candidates
@@ -504,7 +502,7 @@ class DirectTileRenderer:
             # Match the shared backward operator's zero adjoints for appearance/filter inputs even
             # on an empty view, so Adam still decays their existing moments.
             zero = (m._mean_colour.sum()+m.kernel_colours.sum()+m.thresholds.sum()+m.sharpnesses.sum())*0
-            rgb = zero+heat.new_zeros((0, 3))
+            rgb = zero+heat.new_zeros((0, m._mean_colour.shape[1]))
             work.selected_entries = torch.empty((0, 32), device=heat.device, dtype=torch.long)
             work.selected_weights = heat.new_zeros((0, 32))
             work.record_entries = torch.empty(0, device=heat.device, dtype=torch.long)
@@ -517,8 +515,9 @@ class DirectTileRenderer:
             with scope(self.profile, 'hybrid_eager_reduction'):
                 rgb = _hybrid_eager(f, heat, metric, work, inner)
         colors = m(rgb)
-        image = m._mean_colour.sum()*0+g.embedding.new_zeros((g.shape[0]*g.shape[1], 3))
-        image = image.index_copy(0, g.pixels, colors).reshape(*g.shape, 3)
+        channels = colors.shape[-1]
+        image = m._mean_colour.sum()*0+g.embedding.new_zeros((g.shape[0]*g.shape[1], channels))
+        image = image.index_copy(0, g.pixels, colors).reshape(*g.shape, channels)
         if contributions:
             with scope(self.profile, 'training_contributions'):
                 top = torch.full_like(work.selected_entries, -1)
@@ -556,9 +555,12 @@ class DirectTileRenderer:
             selection_backend=stats['backend'],
             tile_candidates_used_for_selection=True, faiss_index_rebuilt=False,
             kernel_triangle_support_constructed=True,
-            dispatch='spectral_pixel_tile' if work.direct_spectral else 'kernel_triangle_tile_queue',
-            footprint_cutoff=0., queue_count=work.count,
+            dispatch=('footprint_tile_csr' if work.direct_footprint else
+                      'spectral_pixel_tile' if work.direct_spectral else 'kernel_footprint_tile_queue'
+                      if stats.get('backend') == 'kernel_footprint' else 'kernel_triangle_tile_queue'),
+            footprint_cutoff=float(stats.get('footprint_radius') or 0.), queue_count=work.count,
             queue_capacity=len(work.keys), contribution_capacity=support.fragments,
             backward_records=len(g.pixels)*32,
             semantics=('Spectral pixel KNN membership; triangle-union coefficients' if pixel_candidates is not None else
+                'Kernel-driven footprint splatting (attenuation < tau omitted)' if stats.get('backend') == 'kernel_footprint' else
                 'Approximate kernel-seeded graph support')+'; ascending source-ID ties; fresh corner coefficients')
