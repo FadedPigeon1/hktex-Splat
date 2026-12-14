@@ -9,6 +9,7 @@ import torch
 
 
 class DeviceCameraSurface:
+    """Fixed device visibility snapshot of one camera frame, in 8x8 pixel tiles."""
     @torch.no_grad()
     def __init__(self, faces, embedding, ids, bary, max_bytes=512*1024**2, *, pixels=None):
         if (ids.ndim != 2 or min(ids.shape)<1 or ids.dtype not in (torch.int32,torch.int64) or
@@ -26,7 +27,6 @@ class DeviceCameraSurface:
         self.faces, self.embedding = faces, embedding
         self.ids = ids.clone()
         self.shape = tuple(ids.shape)
-        self.camera = None
         self.tile_size = 8
         height, width = self.shape
         self.tiles_x = (width + 7) // 8
@@ -47,7 +47,6 @@ class DeviceCameraSurface:
         self._buffers = tuple(getattr(self, name) for name in self._names)
         self._versions = tuple(buffer._version for buffer in self._buffers)
         self.dispatch_geometry = DeviceCameraDispatch(self)
-        self.device_visibility = True
 
     def _prepare_tensor(self, bary, pixels):
         """Pack foreground pixels with Torch for the reference and fallback path."""
@@ -107,6 +106,7 @@ class DeviceCameraSurface:
             'Invalid device camera IDs, foreground pixels or barycentrics')
 
     def valid(self):
+        """True while all owned and cached derived buffers are unchanged."""
         return (all(getattr(self, name) is buffer and buffer._version == version
                     for name, buffer, version in zip(self._names, self._buffers, self._versions))
                 and all(buffer._version == version for buffer, version in self._derived.values()))
@@ -114,6 +114,7 @@ class DeviceCameraSurface:
     @property
     @torch.no_grad()
     def vertices(self):
+        """Vertex IDs [P, 3] of each foreground pixel's face (cached)."""
         if 'vertices' not in self._derived:
             value=self.faces[self.face_ids].long()
             self._derived['vertices']=(value,value._version)
@@ -122,6 +123,7 @@ class DeviceCameraSurface:
     @property
     @torch.no_grad()
     def queries(self):
+        """Barycentric-interpolated spectral embedding [P, D] per foreground pixel (cached)."""
         if 'queries' not in self._derived:
             value=(self.embedding[self.vertices]*self.bary[:,:,None]).sum(1)
             self._derived['queries']=(value,value._version)
@@ -153,11 +155,9 @@ class DeviceCameraDispatch:
         self._policy=(self.geometry.face_count,self.geometry.tile_size,id(self.geometry._layout),id(self.geometry.bary),id(self.geometry._layout.patch_tiles))
 
     def valid(self):
+        """True while the surface and these dispatch buffers are unchanged."""
         return (self.surface.valid() and self.geometry._ids is self.surface.ids and
                 self._policy==(self.geometry.face_count,self.geometry.tile_size,id(self.geometry._layout),id(self.geometry.bary),id(self.geometry._layout.patch_tiles)) and
                 all(getattr(self,n) is t for n,t in zip(self._names,self._buffers)) and
                 tuple(t._version for t in self._buffers) == self._versions)
-
-    @property
-    def device_bytes(self):return sum(t.numel()*t.element_size() for t in self._buffers)
 

@@ -73,3 +73,14 @@ tune_*.txt
 /data/light_saber_small/prepared/**
 /data/punga_chips/prepared/**
 /data/skull/prepared/**
+
+# External research code (2DGS etc.), cloned separately with its own git history.
+/third_party/
+
+# Large datasets and prepared assets stay local; only small data/<asset>/*.json records are tracked.
+/data/nerf_synthetic/
+/data/*/prepared/*
+!/data/*/prepared/.gitkeep
+/data/*/raw/*
+!/data/*/raw/.gitkeep
+/.claude/

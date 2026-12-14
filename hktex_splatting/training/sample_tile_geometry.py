@@ -45,7 +45,7 @@ class SampleTileSurface:
         self.inverse[order] = self.pixels
         self.face_ids, self.bary = ids[order], bary[order]
         torch._assert_async((self.face_ids == expected_ids).all(), 'Host/device sample IDs differ')
-        self.faces, self.embedding, self.camera = faces, embedding, None
+        self.faces, self.embedding = faces, embedding
         self.shape, self.tile_size = (count, 1), 8  # Output view only, not an image layout.
         tile_area = self.tile_size**2
         self.tile_count = (count + tile_area - 1) // tile_area
@@ -60,7 +60,6 @@ class SampleTileSurface:
         self.tile_lengths = torch.full((self.tile_count,), tile_area, device=device, dtype=torch.int32)
         self.tile_lengths[-1] = count - (self.tile_count - 1) * tile_area
         self.active = torch.ones(self.tile_count, device=device, dtype=torch.bool)
-        self.positions = self.depth = None
         self._names = ('faces', 'embedding', 'inverse', 'face_ids', 'bary', 'pixels',
                        'active_ordinals', 'vertices', 'queries', 'tiles', 'tile_pixels',
                        'tile_lengths', 'active')
@@ -70,6 +69,7 @@ class SampleTileSurface:
         self.dispatch_geometry = SampleDispatchGeometry(self)
 
     def valid(self):
+        """True while the sample snapshot buffers are unchanged."""
         return (self._policy == (self.shape, self.tile_size, self.tile_count, self.active_tile_count, id(self._ids_cpu)) and
                 not self._ids_cpu.flags.writeable and
                 all(getattr(self, name) is t for name, t in zip(self._names, self._buffers)) and
@@ -105,6 +105,7 @@ class SampleDispatchGeometry:
         self._versions = tuple(t._version for t in self._buffers)
 
     def valid(self):
+        """True while the surface and these dispatch buffers are unchanged."""
         return (self.surface.valid() and self.geometry.bary is self.surface.bary and
                 self.geometry.face_count == len(self.surface.faces) and
                 self.geometry.tile_size == self.surface.tile_size and
@@ -112,7 +113,3 @@ class SampleDispatchGeometry:
                 self.geometry.face_ids is self.surface.face_ids and self.geometry._ids is self.surface._ids_cpu and
                 all(getattr(self, name) is t for name, t in zip(self._names, self._buffers)) and
                 tuple(t._version for t in self._buffers) == self._versions)
-
-    @property
-    def device_bytes(self):
-        return sum(t.numel()*t.element_size() for t in self._buffers)

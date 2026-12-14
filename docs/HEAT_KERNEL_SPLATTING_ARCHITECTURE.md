@@ -325,8 +325,10 @@ Piggy asset routing uses `prepare_assets --asset piggy`,
 records their definitions/hash and detects file changes. Default Converse assets
 and camera dictionaries remain unchanged. Piggy preprocessing calls the original
 HKTex spectral solver; it never shares a Converse eigensystem. The tiny material
-atlas cannot support texture-guided placement, so only this piggy recipe chooses
-the original surface-random initialization for both methods.
+atlas cannot support texture-guided placement, so the piggy recipe chooses
+the original surface-random initialization for both methods. (Since then, every
+recipe except Converse also uses random placement: texture-guided placement reads
+the ground-truth texture, which camera/photo-trained and relighting runs must not see.)
 
 
 ## Validated GPU execution optimizations (2026-11-22)

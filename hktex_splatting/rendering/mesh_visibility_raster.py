@@ -34,9 +34,9 @@ class BVHRaster(StaticRaster):
 
         if len(self.faces):
             build(self.face_ids)
-        self.last_counts = {}
 
     def all_buffers(self, camera):
+        """Rasterize only faces whose BVH bounds may intersect the view frustum."""
         params = self._camera_parameters(camera)
         origin, basis, _, _, _, _, normals, offsets = params
         world_normals = normals @ basis.T
@@ -44,10 +44,8 @@ class BVHRaster(StaticRaster):
         negative = np.minimum(world_normals, 0)
         pending = [0] if self.nodes else []
         selected = []
-        visited = 0
         while pending:
             low, high, face_ids, left, right = self.nodes[pending.pop()]
-            visited += 1
             relative_low = low - origin
             relative_high = high - origin
             # Pad the bounds against float64 rounding at the frustum edges.
@@ -62,6 +60,4 @@ class BVHRaster(StaticRaster):
                 pending.extend((right, left))
         # Keep original face order so equal-depth pixels have the same winner.
         visible_faces = np.sort(np.concatenate(selected)) if selected else np.empty(0, dtype=np.int64)
-        self.last_counts = dict(raster_bvh_nodes_visited=visited,
-                                raster_faces_dispatched=len(visible_faces), mesh_faces=len(self.faces))
         return _fast_kernel(self.vertices, self.faces, visible_faces, *params)

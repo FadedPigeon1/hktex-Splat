@@ -14,8 +14,8 @@ its paper, authors, original experiments and citation are in the
 | Geometry | Fixed triangular mesh and precomputed Laplace–Beltrami eigensystem. |
 | Learned field | Trainable source positions on the mesh, anisotropy, orientation, colors and filter parameters. |
 | Recommended comparison | `train_surface --preset compare-128`: camera-supervised native HKTex versus spectral-support HKS. |
-| Spectral support | Fresh global spectral nearest neighbors per visible pixel, inverted into kernel–triangle support. |
-| Graph support | Retained approximate kernel-seeded adjacency traversal, with bounded GPU retries and a complete tensor traversal fallback. |
+| Footprint support (true splatting) | Each kernel splats to every visible triangle inside its spectral footprint, where Gaussian attenuation ≥ τ. No per-pixel search. |
+| Spectral support | Fresh global spectral nearest neighbors per visible pixel, inverted into kernel–triangle support. Exact native KNN-50, but pixel-driven. |
 | Heat evaluation | Three-corner spectral heat and intrinsic-distance coefficients, reused across pixels on a triangle. |
 | Rendering | Barycentric interpolation, GPU tile scheduling, Triton contribution emission and strongest-30 weighted RGB reconstruction. |
 | Training | Custom renderer backward; inherited original trainer, Adam/GeodesicOpt, schedules, density controllers and optimizer-binding checks. |
@@ -27,11 +27,26 @@ The older renderer harness also accepts `2dgs` and `original` aliases. HKS uses
 heat kernels and HKTex weighted color reconstruction, rather than Gaussian
 primitives or depth-sorted alpha compositing.
 
-The current recommended spectral-support mode is **pixel-driven spectral KNN
-inverted into triangle support**. It is not connectivity-only kernel-centric
-splatting. Graph mode retains kernel-to-triangle discovery for research comparisons.
-Without a preset, the existing CLI defaults remain surface supervision, graph
-support and unlit RGB; use the preset explicitly for the workflow below.
+There are two support modes, and only one of them is true splatting:
+
+| `--support-domain` | What it is | Matches native HKTex? |
+| --- | --- | --- |
+| `footprint` (preset `splat-128`) | **Heat-Kernel Splatting.** Each kernel defines a spectral footprint. Tile pixels read the kernel list of their visible triangle. | Approximates the all-kernel HKTex field using a radius cutoff and optional filtered-weight floor. No KNN-50 cap. |
+| `spectral` (preset `compare-128`) | **Rasterized HKTex.** Pixel-driven: each pixel finds its 50 nearest kernels, then reads triangle-shared coefficients. Not splatting. | Yes, up to float rounding and KNN cutoff ties. |
+
+**Footprint rule.** Every pixel embedding on triangle T lies in the ball
+B(c_T, r_T) around T's vertex embeddings. The radius test keeps pairs satisfying
+‖e_s − c_T‖ − r_T ≤ r_c, with r_c = sqrt(2σ²·ln(1/τ) − eps), plus numerical slack.
+The `splat-128` preset uses τ = 1e-2 (r_c ≈ 0.152 for σ = 0.05), weight floor 0
+(radius-only selection) and `--corner-evaluation shared` (heat computed once per
+unique kernel–vertex pair). A positive `--footprint-weight-floor` can exclude
+additional pairs inside that radius. Its distance bound
+uses FP64 even when TF32 is enabled for spectral heat estimates.
+The verify gate (`full_field_replay`) compares the result
+against the bounded all-kernel oracle and fails if the RGB differs by more than
+`--footprint-rgb-tol`.
+Without a preset, the CLI defaults are surface supervision, footprint support
+(τ = 1e-2) and unlit RGB; use the preset explicitly for the workflow below.
 
 ## How rendering and training work
 
@@ -41,24 +56,30 @@ support and unlit RGB; use the preset explicitly for the workflow below.
    Both methods receive the same visible triangle IDs, barycentrics and targets.
 3. Prepare current learned source positions, anisotropy, orientation and spectral
    state. Recompute live values each forward; do not cache learned coefficients.
-4. In spectral mode, find each pixel's nearest kernels in spectral space, then
+4. In footprint mode, intersect kernel footprints with visible triangles and
+   store each triangle's kernel IDs in ascending order.
+   In spectral mode, find each pixel's nearest kernels in spectral space, then
    union those candidates into kernel–triangle pairs. Each pixel retains its own
    candidate membership so triangle-wide unions cannot introduce extra neighbors.
 5. Evaluate heat at each supported triangle's three corners and prepare six
    intrinsic-distance coefficients for that kernel–triangle pair.
-6. Build kernel/tile work. Triton interpolates heat with pixel barycentrics,
+6. In footprint mode, each tile pixel reads its triangle's contiguous support
+   range directly, skipping the kernel/tile sort. Triton interpolates heat with pixel barycentrics,
    evaluates distance weighting and filtering, and emits scalar contributions.
 7. Keep the strongest 30 filtered contributions and reconstruct material RGB
    using the original weighted-color formula, learned base color and clamp.
 8. Apply the shared material shader, compute loss and backpropagate through
-   reconstruction and spectral coefficients. Original optimizers move kernels
+   reconstruction and spectral coefficients. Shared spectral backward skips
+   vertex rows whose accumulated gradient is exactly zero. Original optimizers move kernels
    along the fixed mesh; original density callbacks can prune/split kernels.
    Support is refreshed as source parameters and counts change.
 
 The spectral candidate selector uses bounded float64 matrix distances and an
-independent direct-`cdist` oracle. It removes graph-hop truncation, but close
+independent direct-`cdist` oracle. Close
 cutoff choices can differ from native float32 FAISS. Three-corner interpolation
-also remains an approximation. Discrete visibility, neighbor membership and
+is exact, not an approximation: native query eigenvectors are barycentric blends of
+vertex eigenvectors, so heat is linear in the barycentrics, and the squared spectral
+distance is the exact 6-term quadratic form. Discrete visibility, neighbor membership and
 strongest-30 membership are fixed during each backward pass.
 
 ## Lighting and material behavior
@@ -81,6 +102,86 @@ of ray-traced end-to-end acceleration follows from these measurements.
 inputs with fixed geometry, including first-order albedo gradients. `torch`
 retains the reference graph for other layouts or geometry/higher-order derivatives.
 Lighting is separate from the heat-kernel equations and top-30 reconstruction.
+
+### Precomputed lighting (relighting)
+
+With the default diffuse material and fixed lighting, `--lighting precomputed` learns linear **albedo**. Each camera
+pixel is rendered as `albedo * S`, where `S` is a fixed per-pixel shading
+multiplier shipped with the lit dataset (sky transfer, shadows, lamps and 1/pi
+already included). `CameraSupervision` gathers `data['shading']` with exactly the
+same pixel indices as `data['colour']`; `shade_batch` applies the plain
+differentiable multiply, so the native forward, the HKS `material_lighting`
+stage and every verification gate shade both sides with the same `S`.
+`LitViews` ([image_targets.py](training/image_targets.py)) loads the presets
+(`transforms_{train,test}.json`, `rgb_linear_128_*.npy`, `alpha_128_*.npy`,
+`shading_128_*.npy`; same cameras in every preset; mask `alpha >= 0.99`). Each
+training preset contributes its own views (2 presets x 100 views = 200 training
+views, ordered view-major). Because the output is albedo, it can be relit with
+any other preset's `S`; see the splatting_script README for the CLI.
+
+### Chrome relighting with learned material and environment
+
+Both arms can fit the same five-channel field. The first three channels predict
+linear base colour. The other two carry roughness and metallic logits through
+the same weighted reconstruction. The shader applies a sigmoid after blending.
+Native uses a subclass of the original pointwise texture, HKS uses the Triton
+splat and its backward pass. Both use the same principled shader with a global
+specular parameter and a learned positive environment map for each training
+preset. Omitting the new options keeps the three-channel field and SH sky.
+
+The example below assumes the reconstructed teapot, its original textured GLB,
+the mesh transfer in `experiments/teapot_prt/transfer.npz`, and prepared 128 px
+datasets. Run from the repository root. To generate the datasets once, use a
+fresh directory. The offline Mitsuba renders are expensive.
+
+```bash
+S=experiments/teapot_lit_chrome
+python -B -m splatting_script.relighting.render_lit render --material asset \
+  --normal-map on --max-depth 6 --spp 1024 --delta-light-spp 4096 \
+  --geometry-spp 64 --presets studio day overcast --out "$S"
+python -B -m splatting_script.relighting.shading_maps \
+  "$S/studio" "$S/day" "$S/overcast" --albedo-dir "$S/albedo" \
+  --report "$S/shading_maps_report.json"
+```
+
+Train on studio views and test the learned material under known day and
+overcast lighting. Use a new output directory for each run. Omit `--execute`
+to preview. Start with 300 updates before requesting a longer run.
+
+```bash
+S=experiments/teapot_lit_chrome
+python -Bu -m splatting_script.experiments.train_surface \
+  --preset splat-128 --asset teapot_recon --backend both --lighting precomputed \
+  --lit-datasets "$S/studio" --relight-eval "$S/day" "$S/overcast" \
+  --albedo-eval "$S/albedo" --learn-lighting on --albedo-l1 0.1 \
+  --material principled --material-channels roughness,metallic \
+  --material-init-roughness 0.1 --material-init-metallic 0.9 --material-init-specular 0.96 \
+  --env-map 64x128 --env-map-smooth 1e-3 --iterations 300 \
+  --execute --output experiments/chrome_smoke
+```
+
+For mirror-like materials, add `--shading-spp 4 --interreflect on`:
+
+- `--shading-spp S` shades S×S sub-pixel rays per pixel and averages them, as the
+  area-downsampled targets do. Material stays per pixel.
+- `--interreflect on` traces each sub-ray's mirror direction against the mesh. Where it
+  hits the object, the lobe sees the hit point's own glossy reflection (one extra bounce)
+  instead of the environment.
+
+The mesh and cameras are fixed, so the sub-rays and traces are built once at startup.
+With one ray per pixel, the fit raises roughness to imitate the sub-pixel blur. On the
+chrome teapot this alone accounts for 2–5 dB of the model's ceiling (ground-truth
+inputs through the shader).
+
+These initial values encode a shiny metal prior. Keep `--material-inject` for
+diagnostics because it supplies material maps directly. The training shader
+approximates reflections with prefiltered lighting and does not reproduce all
+normal-map detail or multiple bounces in the reference renders. Use
+`relighting_evaluation.heldout_presets.<preset>.unaligned` in each training
+worker's `result.json` for sRGB PSNR and unclipped linear `hdr_rmse`.
+The aligned scores fit a brightness scale using ground-truth albedo.
+Inspect both, especially for bright reflections. The raw environment logits
+are in `final.pt` under `learned_lighting_state.log_env`.
 
 ## Setup
 
@@ -192,12 +293,23 @@ workflow. Change `converse` to a prepared asset such as `skull`, `piggy`, `teapo
 a color texture; it is not a validated training recipe. Light-saber configs also
 require their own prepared assets and correctness checks.
 
+For true kernel-driven splatting, use the `splat-128` preset (same recipe,
+`--support-domain footprint`):
+
+```bash
+python -B -m splatting_script.experiments.train_surface \
+  --preset splat-128 --asset skull --verify-only --execute
+python -B -m splatting_script.experiments.train_surface \
+  --preset splat-128 --asset skull --execute --output experiments/skull_splat_full
+```
+
+Use `--footprint-tau` to trade truncation error for speed; smaller τ gives a larger footprint.
+
 For HKS only, add `--backend hybrid`. Explicit options override the preset:
 `--resolution 256`, `--iterations 1000`, `--lighting none`, or
 `--material-roughness 0.2`, for example. Increasing resolution can increase
 candidate scratch, tile records and GPU memory; a successful 128² run does not
-validate a larger one. `--support-domain graph` selects the older approximate
-hop-limited mode; it is not the policy used for the latest spectral result.
+validate a larger one. `--support-domain spectral` selects pixel-driven rasterized HKTex.
 
 `compare-128` expands to 128², 5,000 initial kernels, 5,000 updates, seed 0,
 shared native initialization, fresh nvdiffrast visibility with fused HKS I/O,
@@ -217,7 +329,6 @@ HKTex's default boundary policy for both competitors and is recorded in results.
 | --- | --- | --- |
 | Recommended adaptive camera training | Full training lifecycle with matched rasterized camera supervision, density policies and analytic lighting. | `experiments.train_surface --preset compare-128` |
 | Original HKTex experiment | Original supervision/configuration and Mitsuba workflows, where configured. | `python optimisation.py --config ...` in the [main README](../README.md#quick-start) |
-| Earlier fixed-kernel camera benchmark | Renderer/update microbenchmarks, memory/PSNR and separate pipeline profiles; not full adaptive training. | `benchmarks.compare_training workflow` |
 | Original-render comparison | Render-only comparison with its own visibility policies; not training speed. | `benchmarks.compare_rendering` |
 
 Module paths in this table are relative to `splatting_script`. Both competitors
@@ -227,14 +338,6 @@ HKS replaces field evaluation and adapts density contribution bookkeeping.
 Adaptive trajectories can diverge; compare recorded kernel counts and held-out
 quality, rather than assuming equal final parameters or constant kernel counts.
 The camera adapter is not a run of the complete original Mitsuba experiment.
-
-`python -m hktex_splatting.rendering.native_reference` is a standalone unlit
-saved-checkpoint baseline: it rasterizes a camera view, evaluates original HKTex
-at visible surface points, and saves RGB, visibility and timing artifacts. It is
-separate from HKS training. It uses the checkpoint's configured KNN settings;
-`--kernel-face-cache` optionally checks identity against an HKS cache, which is
-not required to render the native model. Native KNN evaluation stays batched,
-with surface inputs and RGB results transferred once per frame.
 
 ## Outputs and timing
 
@@ -254,9 +357,7 @@ separately. GPU memory figures are PyTorch allocated/reserved memory and can omi
 external allocations. Held-out PSNR is foreground-weighted across the recorded
 held-out views, using the selected unlit or lit color space.
 
-The older `compare_training workflow` defaults to a compact Markdown report;
-`--keep-artifacts` retains its diagnostics. That single-file policy does not apply
-to full adaptive `train_surface` runs, which preserve reproducibility receipts.
+Full adaptive `train_surface` runs preserve reproducibility receipts.
 
 ## Measured results and limits
 
@@ -284,15 +385,13 @@ raw experiment directories are intentionally not published in the source branch.
 The work log preserves settings, checks and historical measurements.
 
 Float64 KNN can be expensive on other GPUs. Large triangle unions and spectral
-archives can require substantial memory. Graph-mode support can miss distant
-spectral influences and hurt quality. There is no 4,096-source model limit: graph
-workspace retries/fallbacks and older tiled-selector paths preserve their safety
-checks. Configured record/byte budgets still bound feasible workloads.
+archives can require substantial memory. There is no 4,096-source model limit.
+Configured record/byte budgets still bound feasible workloads.
 
 ## Training against original Mitsuba HKTex
 
 The ray-training benchmark compares the original differentiable Mitsuba
-integrator and optimizer loop with the current GGX HKS renderer. Both methods
+integrator and optimizer loop with the HKS rasterizer. Both methods
 train from the same initialization and the same fixed Mitsuba-rendered RGB
 targets. HKS rasterizes every camera view afresh. The benchmark evaluates
 object foreground only and reports time to the first measured held-out PSNR
@@ -306,20 +405,31 @@ python -B -m splatting_script.benchmarks.compare_ray_training \
 Prepare the Converse mesh and spectral archive first and run on a CUDA GPU
 with Mitsuba, Dr.Jit, Triton and nvdiffrast available. Omit `--execute` for a
 preview. Read `comparison.md` and `metrics.json` under the printed output
-directory. The comparison fixes the cameras and precomputes targets for both
-methods rather than using the original random-camera and online target
-sampling recipe. The Mitsuba ground plane is disabled for both target and
+directory. By default, the benchmark draws one seeded training pool and a
+separate held-out pool using the original HKTex camera sampler and orbit
+transform. The default ray configs give 16 training views and 5 held-out views.
+Both methods cycle through the same training poses and use precomputed
+Mitsuba targets. The authors' original trainer draws new camera batches online.
+Use `--orbit-train-views 4 --orbit-heldout-views 2` for a shorter check or
+`--camera-protocol recorded` for the earlier Converse views. The sampled poses
+are saved in `camera_sequence.json`. HKS rasterizes the current view fresh each
+update, so changes in visibility and tile occupancy are included in its timing.
+The Mitsuba ground plane is disabled for both target and
 native prediction scenes so the comparison uses the same object visibility.
 The quality comparison uses foreground pixels that pass the pixel-center
 projection, face-ID and first-hit position checks. It reports the mask coverage
 per view and saves target and prediction PNGs with excluded pixels black.
-Reported PSNR is pooled over the aligned foreground in the two held-out views,
+Reported PSNR is pooled over the aligned foreground in the held-out views,
 with separate per-view results. Native evaluation uses bounded ray chunks.
 Native keeps its saved ray depth and training sample count.
 Both methods use the original density controllers and shared linear-RGB L1
-loss. GGX cannot model all Mitsuba light transport effects, so report an
-unreached quality threshold explicitly. Run the short check before increasing
-resolution, kernels or updates.
+loss. By default, HKS uses linear base color, interpolated mesh normals, and
+a small lookup table integrated from Mitsuba's default principled BSDF under
+the benchmark's constant emitter. HKS evaluates the viewing angle on each
+fresh rasterized frame. The approximation models unoccluded direct
+environment reflection. Mitsuba also accounts for occlusion and interreflection.
+Use `--hks-lighting directional-ggx` to reproduce the earlier lighting model.
+Run the short check before increasing resolution, kernels or updates.
 
 Add `--timing-only` to skip held-out evaluation and report synchronized
 seconds and milliseconds per update. This mode logs projection disagreement
@@ -361,6 +471,24 @@ Stage timings include synchronization and can overlap. Use the unprofiled
 comparison for performance claims. Peak PyTorch memory includes evaluation
 and excludes allocations owned by Mitsuba, Dr.Jit and OptiX.
 
+Add `--author-image-metrics` to a run at 256×256 to evaluate the complete
+held-out images at the end. The benchmark uses the original Mitsuba tiled
+renderer, cached native inference and OptiX denoising, and calls the authors'
+PSNR, SSIM, MS-SSIM and LPIPS functions on 8-bit sRGB output. It also reports
+MSE, compressed model size, and separately synchronized final render times.
+The extra PNGs use the `Full` prefix and retain the whole image. The
+training curves still use the shared aligned foreground in linear RGB.
+
+Cache the LPIPS backbone once in the benchmark's PyTorch environment on a
+network-enabled node before launching:
+
+```bash
+python -c 'from torchvision.models import SqueezeNet1_1_Weights; SqueezeNet1_1_Weights.DEFAULT.get_state_dict(progress=True)'
+```
+
+This evaluation uses our fixed held-out cameras, shared scene and training
+protocol. Compare the scores within the same run.
+
 If NumPy or SciPy fails to import with a missing `GLIBCXX` version, put
 the active environment's library directory first for the benchmark process.
 For example, with `HK_PY` set to your Conda environment's Python executable:
@@ -396,7 +524,7 @@ sub-millisecond. See [the profiler guide](../docs/BENCHMARK_PROFILER.md).
 | Shared training recipe, initialization and reporting | [train_surface.py](../splatting_script/experiments/train_surface.py) |
 | Fresh camera rasterization and target batches | [cuda_mesh_raster.py](rendering/cuda_mesh_raster.py), [camera_supervision.py](training/camera_supervision.py), [target_texture.py](training/target_texture.py) |
 | Live spectral source parameters | [spectral_heat_field.py](modules/spectral_heat_field.py) |
-| Graph/spectral support and triangle CSR | [triangle_kernel_support.py](knn_heat/triangle_kernel_support.py) |
+| Footprint/spectral support and triangle CSR | [triangle_kernel_support.py](knn_heat/triangle_kernel_support.py) |
 | Three-corner coefficients and adjoints | [spectral_heat_coefficients.py](modules/spectral_heat_coefficients.py), [Triton coefficients](triton/spectral_heat_coefficients.py) |
 | Triangle/tile queues and dispatch | [device_camera.py](rendering/device_camera.py), [heat_kernel_splatting.py](rendering/heat_kernel_splatting.py) |
 | Pixel interpolation and contribution emission | [Triton splatting](triton/heat_kernel_splatting.py) |
@@ -411,6 +539,8 @@ See the [architecture](../docs/HEAT_KERNEL_SPLATTING_ARCHITECTURE.md),
 [work log](../docs/HKS_WORK_LOG.md), [cleanup audit](../docs/HKS_RESULTS_CLEANUP.md)
 and [command reference](../splatting_script/README.md). Historical reports preserve
 retired commands and earlier graph experiments; use this README for current runs.
-Retained resident/eager helpers are correctness oracles, not public training modes.
+The graph support domain, resident selector stack, `native_reference`, the
+fixed-kernel benchmark chain and the graph-era support debugger
+(`utils/support_debug.py`) were removed on 2026-12-12 (see git history).
 Retired whole-object pickle paths need their archived source version; state-dict
 archives alone do not implement training resume.

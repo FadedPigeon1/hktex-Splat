@@ -120,6 +120,7 @@ def _fast_kernel(vertices, faces, face_ids, origin, basis, width, height,
 
 
 class StaticRaster:
+    """Float64 CPU rasterizer of a fixed mesh using the Numba kernel."""
     def __init__(self, vertices, faces):
         self.vertices = np.ascontiguousarray(vertices, dtype=np.float64)
         self.faces = np.ascontiguousarray(faces, dtype=np.int64)
@@ -138,10 +139,5 @@ class StaticRaster:
         return origin, basis, width, height, tan_x, tan_y, normals, offsets
 
     def all_buffers(self, camera):
+        """Return (image, depth, covering face count, face IDs, barycentrics) over all faces."""
         return _fast_kernel(self.vertices, self.faces, self.face_ids, *self._camera_parameters(camera))
-
-    def __call__(self, vertices, faces, camera, backend="numba"):
-        if backend != "numba":
-            raise ValueError("Optimized rasterizer requires numba")
-        _, depth, _, ids, bary = self.all_buffers(camera)
-        return ids, bary, depth

@@ -2,13 +2,20 @@
 
 LiveHeatField reads the current kernel parameters from the HKTex model and
 uses the fixed spectral archive to prepare source state and triangle-corner
-coefficients. It also provides the eager and resident benchmark references.
+coefficients. Its eager path is the independent correctness reference.
 """
 from dataclasses import dataclass
 from contextlib import nullcontext
 import numpy as np
 import torch
 from torch.utils.checkpoint import checkpoint
+
+
+def footprint_radius(tau, sigma, eps):
+    """Spectral radius beyond which exp(-(d^2+eps)/(2 sigma^2)) < tau."""
+    if not 0 < tau < 1 or not sigma > 0:
+        raise ValueError('Footprint tau must lie in (0, 1) and sigma must be positive')
+    return float(np.sqrt(max(0., 2*sigma*sigma*np.log(1/tau)-eps)))
 
 
 @dataclass
@@ -25,7 +32,7 @@ class SourceState:
 class LiveHeatField:
     """Refresh source state and triangle-corner coefficients from the original HKTex model."""
     def __init__(self, trainer, pair_chunk=1024, checkpoint_chunks=True,
-                 coefficient_backend='eager', profile=False, support_selector='legacy'):
+                 coefficient_backend='eager', profile=False):
         self.model, self.mesh, self.eigen = trainer.model, trainer.mesh, trainer.eigalbo_interp
         m, e = self.model, self.eigen
         if (m.cfg.out_net or m.cfg.normalize_colours or m.cfg.power_diffused_diracs != 1 or not e.use_weighting or
@@ -37,32 +44,24 @@ class LiveHeatField:
         if coefficient_backend not in ('eager', 'triton'):
             raise ValueError('Unknown coefficient backend')
         self.coefficient_backend, self.profile = coefficient_backend, profile
-        if support_selector not in ('legacy', 'fused'):
-            raise ValueError('Unknown support selector')
-        self.support_selector = support_selector
-        self.last_support_stats = {}
         from hktex_splatting.knn_heat.triangle_kernel_support import KernelSurfaceSupport
         options=getattr(trainer,'surface_options',{})
-        hops=options.get('surface_support_hops',8)
-        domain=options.get('support_domain','graph')
+        domain=options.get('support_domain','footprint')
+        tau=radius=None
+        self.footprint_weight_floor=float(options.get('footprint_weight_floor',0.))
+        self.footprint_rank_prune=bool(options.get('footprint_rank_prune',False))
+        if domain=='footprint':
+            tau=float(options.get('footprint_tau',1e-2))
+            radius=footprint_radius(tau,e.heat_weighting.config.gaussian_std,e.heat_weighting.config.eps)
         support=getattr(trainer,'_kernel_surface_support',None)
-        if (support is None or support.domain!=domain or support.hops!=hops or support.faces is not self.mesh.faces or
-                support.embedding is not e._iso_embeddings or not support.valid()):
-            support=KernelSurfaceSupport(self.mesh.faces,e._iso_embeddings,hops,
-                options.get('max_buffer_mib',512)*1024**2,domain=domain)
+        if (support is None or support.domain!=domain or support.faces is not self.mesh.faces or
+                support.embedding is not e._iso_embeddings or not support.valid() or
+                getattr(support,'footprint_radius',None)!=radius):
+            support=KernelSurfaceSupport(self.mesh.faces,e._iso_embeddings,domain=domain,
+                footprint_radius=radius,footprint_tau=tau)
             trainer._kernel_surface_support=support
         self.kernel_surface_support=support
 
-
-    def prepare_support(self, face_ids, face_chunk=128):
-        from hktex_splatting.knn_heat.triangle_kernel_support import (
-            ResidentSupportGeometry, FusedResidentSupportGeometry,
-        )
-        selector = (FusedResidentSupportGeometry if self.support_selector == 'fused'
-                    else ResidentSupportGeometry)
-        with torch.profiler.record_function('support::geometry_preparation') if self.profile else nullcontext():
-            return selector(self.mesh.faces, self.eigen._iso_embeddings, face_ids,
-                            self.model.cfg.knn_outer_k, face_chunk, self.profile)
 
     def _source_geometry(self):
         """Consume prepared geometry once, rebuilding it if its inputs changed."""
@@ -135,6 +134,88 @@ class LiveHeatField:
             self.selection_embedding = embedding.detach()
         return SourceState(gi, gw, decay, phi, normalizer, embedding)
 
+    @torch.no_grad()
+    def footprint_support_keys(self, state, support, visible, radius, floor, max_elements=1<<24):
+        """Kernel-driven footprint: every (visible face, kernel) pair that can reach `floor`.
+
+        Exact upper bound of a kernel's filtered weight anywhere on a face:
+        heat is linear in barycentrics, so its face maximum is the largest corner
+        heat; Gaussian attenuation is bounded with the face's embedding ball; the
+        original soft-step filter is monotone in the response.
+
+        All kernel x visible-vertex heats come from dense TF32 tensor-core GEMMs,
+        one per spectral grid cell (heat = sum_s w_s A_k . E_cell_s[v], with
+        A_k = decay*phi/normalizer). A provable TF32 error margin keeps the bound
+        conservative. Returns sorted face*N+kernel keys; no unique/sort needed.
+        Only survivors reach the exact float32 coefficient kernels.
+        """
+        m, e = self.model, self.eigen
+        n = state.phi.shape[0]
+        evec = e._eigen_vec_knn                                         # [M, V, E]
+        faces = self.mesh.faces[visible].long()                         # [Fv, 3]
+        verts, local = torch.unique(faces, return_inverse=True)         # small: visible only
+        A = (state.decay*state.phi/state.normalizer[:, None]).detach().float()
+        gi = state.grid_ids.reshape(-1).long()
+        gw = state.grid_weights.detach().reshape(-1).float()
+        rows = torch.arange(n, device=A.device).repeat_interleave(4)
+        order = torch.argsort(gi)
+        counts = torch.bincount(gi, minlength=evec.shape[0]).cpu().tolist()
+        heat = A.new_zeros((n, len(verts)))
+        tf32 = torch.backends.cuda.matmul.allow_tf32
+        torch.backends.cuda.matmul.allow_tf32 = True
+        try:
+            start = 0
+            for cell, count in enumerate(counts):
+                if not count:
+                    continue
+                idx = order[start:start+count]
+                start += count
+                k = rows[idx]
+                heat.index_add_(0, k, (A[k]*gw[idx, None]) @ evec[cell, verts].T)
+        finally:
+            torch.backends.cuda.matmul.allow_tf32 = tf32
+        # TF32 dot error <= ~2^-10 |A_k| |E_c[v]|; grid weights are convex, so
+        # 2^-8 |A_k| max_c |E_c[v]| is a safe upper margin on each vertex heat.
+        cached = getattr(support, '_evec_maxnorm', None)
+        if cached is None or cached[0] is not evec:
+            cached = (evec, evec.norm(dim=-1).amax(0).float())
+            support._evec_maxnorm = cached
+        vertex_norm = cached[1][verts]
+        kernel_norm = A.norm(dim=1)
+        sigma = e.heat_weighting.config.gaussian_std
+        eps = e.heat_weighting.config.eps
+        # Keep the geometric bound independent of the training TF32 setting.
+        src = state.embedding.detach().double()
+        src_sq = src.square().sum(1)
+        centers = support.face_centroids[visible]
+        center_sq = centers.square().sum(1)
+        radii = support.face_radii[visible]
+        ep = m.thresholds.detach().float()[:, None]
+        sh = m.sharpnesses.detach().float()[:, None]
+        y0 = torch.sigmoid(-sh*ep)
+        den = torch.sigmoid(sh*(1-ep))-y0+1e-8
+        # Bound the temporary FP64 distance matrix to the old FP32 byte budget.
+        chunk = max(1, max_elements // (2*max(1, n)))
+        keys = []
+        for begin in range(0, len(visible), chunk):
+            sl = slice(begin, begin+chunk)
+            loc = local[sl]
+            peak = torch.maximum(torch.maximum(heat[:, loc[:, 0]], heat[:, loc[:, 1]]), heat[:, loc[:, 2]])
+            margin = torch.maximum(torch.maximum(vertex_norm[loc[:, 0]], vertex_norm[loc[:, 1]]), vertex_norm[loc[:, 2]])
+            peak = (peak + 2**-8*kernel_norm[:, None]*margin[None, :]).clamp_min_(0)
+            # Retain the cancellation margin and the original FP32 weight filter.
+            d2 = src_sq[:, None] + center_sq[None, sl]
+            d2.addmm_(src, centers[sl].T, beta=1-1e-5, alpha=-2).clamp_min_(0)
+            near = (d2.sqrt_() - radii[None, sl]).clamp_min_(0).float()
+            response = peak*torch.exp(-(near*near+eps)/(2*sigma*sigma))
+            weight = ((torch.sigmoid(sh*(response-ep))-y0)/den).clamp_(0, 1)
+            keep = weight >= floor
+            if radius is not None:
+                keep &= near <= radius
+            face, kernel = torch.nonzero(keep.T, as_tuple=True)        # face-major, kernel ascending
+            keys.append(visible[sl][face]*n + kernel)
+        return torch.cat(keys) if keys else visible.new_empty(0)
+
     def _interpolate_embedding(self, vertices, bary):
         return (self.eigen._iso_embeddings[vertices] * bary[:, :, None]).sum(1)
 
@@ -160,20 +241,15 @@ class LiveHeatField:
         Diffusion time is a configuration constant in original HKTex. Passing
         a live diffusion_time to sources() enables its mathematical derivative
         without silently adding a new learned parameter to the original model.
-        topology optionally shares immutable scene indices; state and outputs
-        remain fresh. A stale snapshot is rejected rather than silently reused.
+        topology (a ResidentTopology) shares immutable scene indices; state and
+        outputs remain fresh. A stale snapshot is rejected rather than silently reused.
         """
         state = self.sources() if state is None else state
         device = state.phi.device
         with torch.profiler.record_function('spectral::coefficient_topology_inputs') if self.profile else nullcontext():
-            if topology is None:
-                faces = np.repeat(np.arange(len(mapping.offsets)-1), np.diff(mapping.offsets))
-                vertices = self.mesh.faces[torch.as_tensor(faces, device=device)].long()
-                kernels = torch.as_tensor(mapping.kernels.astype(np.int64), device=device)
-            else:
-                if not topology.matches(mapping, self.mesh, self.eigen._iso_embeddings, device):
-                    raise ValueError('Coefficient topology changed; rebuild the snapshot')
-                vertices, kernels = topology.vertices, topology.coefficient_kernels
+            if topology is None or not topology.matches(mapping, self.mesh, self.eigen._iso_embeddings, device):
+                raise ValueError('Coefficient topology changed; rebuild the snapshot')
+            vertices, kernels = topology.vertices, topology.coefficient_kernels
         if not len(kernels):
             return state.phi.new_empty((0, 3)), state.phi.new_empty((0, 6))
         if self.coefficient_backend == 'triton':
@@ -198,20 +274,3 @@ class LiveHeatField:
             hs.append(h)
             ms.append(g)
         return torch.cat(hs), torch.cat(ms)
-
-    @torch.no_grad()
-    def support(self, face_ids, state=None, pool_cap=128, face_chunk=128, plan=None,
-                *, dispatch_geometry=None, max_records=1048576):
-        """Refresh ordered device support for benchmark correctness controls."""
-        if not 0 <= pool_cap <= 512 or face_chunk < 1:
-            raise ValueError('Invalid support limits')
-        state = self.sources() if state is None else state
-        plan = self.prepare_support(face_ids, face_chunk) if plan is None else plan
-        if not plan.matches(self.mesh.faces, self.eigen._iso_embeddings, face_ids,
-                            self.model.cfg.knn_outer_k, face_chunk):
-            raise ValueError('Prepared support geometry changed; rebuild the plan')
-        if dispatch_geometry is None:
-            raise ValueError('Resident support requires fixed device dispatch geometry')
-        mapping, self.last_support_stats = plan.select(state.embedding, pool_cap,
-            dispatch_geometry=dispatch_geometry, max_records=max_records)
-        return mapping

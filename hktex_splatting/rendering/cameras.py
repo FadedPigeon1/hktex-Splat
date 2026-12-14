@@ -5,13 +5,6 @@ from copy import deepcopy
 from hktex_splatting.utils.experiment_io import CAMERAS, VIEWS
 
 
-def camera(view, resolution, path=CAMERAS):
-    """Load one recorded view at the requested square resolution."""
-    from hktex_splatting.utils.reference_assets import _camera_from_record, read_json
-
-    return _camera_from_record(read_json(path)["views"][view], view, resolution)
-
-
 def cameras(path=None, *, resolution=500):
     """Load the four training views with one JSON read and add two held-out views."""
     import numpy as np

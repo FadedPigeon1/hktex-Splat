@@ -2,7 +2,9 @@
 
 GPU corner heat evaluation and source-state adjoints for rendering/training.
 Main API: source_grid_forward/backward, source_forward/backward,
-coefficients_forward/parallel, coefficients_backward. Mesh and spectral arrays stay fixed."""
+coefficients_forward/parallel, coefficients_backward, and the shared layout
+(vertex_heat_forward, metric_forward, scatter_corner_adjoints,
+vertex_heat_backward_segmented). Mesh and spectral arrays stay fixed."""
 import triton
 import triton.language as tl
 from triton.language.extra.cuda import libdevice
@@ -317,3 +319,172 @@ def coefficients_forward_parallel(VERT,KERNEL,GI,GW,DECAY,PHI,NORM,SOURCE,
                    tl.where(((pair==1)|(pair==3))[:,None],d1[None,:],d2[None,:]))
     metric=tl.sum(left*right,1)
     tl.store(METRIC+entry*6+pair,metric,pair<6)
+
+
+@triton.jit
+def vertex_heat_forward(ORDER, KK, KV, GI, GW, DECAY, PHI, NORM, EVEC, HEAT, N,
+                        MODES: tl.constexpr,
+                        ES0: tl.constexpr, ES1: tl.constexpr, ES2: tl.constexpr,
+                        BM: tl.constexpr, PER_PROGRAM: tl.constexpr):
+    """Heat of unique (kernel, vertex) pairs; same per-corner reduction as coefficients_forward.
+
+    Programs walk the keys in ORDER (vertex-major), so all kernels touching one vertex
+    read its 4x256 spectral rows back to back from L2 instead of re-reading DRAM.
+    """
+    mode = tl.arange(0, BM)
+    grid = tl.arange(0, 4)
+    for j in range(PER_PROGRAM):
+        i = tl.program_id(0)*PER_PROGRAM+j
+        if i < N:
+            u = tl.load(ORDER+i)
+            k = tl.load(KK+u)
+            v = tl.load(KV+u)
+            gi = tl.load(GI+k*4+grid)
+            gw = tl.load(GW+k*4+grid)
+            decay = tl.load(DECAY+k*MODES+mode, mode < MODES, 0.)
+            phi = tl.load(PHI+k*MODES+mode, mode < MODES, 0.)
+            norm = tl.load(NORM+k)
+            raw = tl.load(EVEC+gi[:, None]*ES0+v*ES1+mode[None, :]*ES2,
+                          mode[None, :] < MODES, 0.)
+            mixed = tl.sum(raw*gw[:, None], 0)
+            tl.store(HEAT+u, tl.sum(decay*mixed*phi, 0)/norm)
+
+
+@triton.jit
+def metric_forward(VERT, KERNEL, SOURCE, EMBED, METRIC, N,
+                   DIM: tl.constexpr, IS0: tl.constexpr, IS1: tl.constexpr,
+                   BD: tl.constexpr, PER_PROGRAM: tl.constexpr):
+    """Six float64 corner inner products per pair; same arithmetic as coefficients_forward.
+
+    PER_PROGRAM pairs per program as one 2-D block (bit-identical to one pair per program).
+    """
+    entry = tl.program_id(0)*PER_PROGRAM+tl.arange(0, PER_PROGRAM)
+    inside = entry < N
+    dim = tl.arange(0, BD)
+    live = inside[:, None] & (dim[None, :] < DIM)
+    k = tl.load(KERNEL+entry, inside, 0)
+    source = tl.load(SOURCE+k[:, None]*DIM+dim[None, :], live, 0.).to(tl.float64)
+    v0 = tl.load(VERT+entry*3, inside, 0)
+    v1 = tl.load(VERT+entry*3+1, inside, 0)
+    v2 = tl.load(VERT+entry*3+2, inside, 0)
+    d0 = tl.load(EMBED+v0[:, None]*IS0+dim[None, :]*IS1, live, 0.).to(tl.float64)-source
+    d1 = tl.load(EMBED+v1[:, None]*IS0+dim[None, :]*IS1, live, 0.).to(tl.float64)-source
+    d2 = tl.load(EMBED+v2[:, None]*IS0+dim[None, :]*IS1, live, 0.).to(tl.float64)-source
+    tl.store(METRIC+entry*6, tl.sum(d0*d0, 1), inside)
+    tl.store(METRIC+entry*6+1, tl.sum(d1*d1, 1), inside)
+    tl.store(METRIC+entry*6+2, tl.sum(d2*d2, 1), inside)
+    tl.store(METRIC+entry*6+3, tl.sum(d0*d1, 1), inside)
+    tl.store(METRIC+entry*6+4, tl.sum(d0*d2, 1), inside)
+    tl.store(METRIC+entry*6+5, tl.sum(d1*d2, 1), inside)
+
+
+@triton.jit
+def scatter_corner_adjoints(INV, GH, GM, GVH, GA, P,
+                            HAS_GH: tl.constexpr, HAS_GM: tl.constexpr, BLOCK: tl.constexpr):
+    """Sum per-pair corner adjoints onto unique (kernel, vertex) keys, skipping zeros.
+
+    GVH[u] += heat adjoint of each corner (float32, as index_add did). GA[u] += alpha_c,
+    the float64 weight of corner offset e_c - source in the metric adjoint
+    (metric rows: |d0|^2, |d1|^2, |d2|^2, d0.d1, d0.d2, d1.d2). Only top-k pairs carry
+    a nonzero adjoint, so most rows issue no atomic at all.
+    """
+    p = tl.program_id(0)*BLOCK+tl.arange(0, BLOCK)
+    inside = p < P
+    i0 = tl.load(INV+p*3, inside, 0)
+    i1 = tl.load(INV+p*3+1, inside, 0)
+    i2 = tl.load(INV+p*3+2, inside, 0)
+    if HAS_GH:
+        h0 = tl.load(GH+p*3, inside, 0.)
+        h1 = tl.load(GH+p*3+1, inside, 0.)
+        h2 = tl.load(GH+p*3+2, inside, 0.)
+        tl.atomic_add(GVH+i0, h0, inside & (h0 != 0.))
+        tl.atomic_add(GVH+i1, h1, inside & (h1 != 0.))
+        tl.atomic_add(GVH+i2, h2, inside & (h2 != 0.))
+    if HAS_GM:
+        g0 = tl.load(GM+p*6, inside, 0.).to(tl.float64)
+        g1 = tl.load(GM+p*6+1, inside, 0.).to(tl.float64)
+        g2 = tl.load(GM+p*6+2, inside, 0.).to(tl.float64)
+        g3 = tl.load(GM+p*6+3, inside, 0.).to(tl.float64)
+        g4 = tl.load(GM+p*6+4, inside, 0.).to(tl.float64)
+        g5 = tl.load(GM+p*6+5, inside, 0.).to(tl.float64)
+        a0 = 2*g0+g3+g4
+        a1 = 2*g1+g3+g5
+        a2 = 2*g2+g4+g5
+        tl.atomic_add(GA+i0, a0, inside & (a0 != 0.))
+        tl.atomic_add(GA+i1, a1, inside & (a1 != 0.))
+        tl.atomic_add(GA+i2, a2, inside & (a2 != 0.))
+
+
+@triton.jit
+def vertex_heat_backward_segmented(OFFS, KV, GI, GW, DECAY, PHI, NORM, EVEC, HEAT, GVH,
+                                   GGW, GD, GP, GN, GA, SOURCE, EMBED, GS,
+                                   MODES: tl.constexpr,
+                                   ES0: tl.constexpr, ES1: tl.constexpr, ES2: tl.constexpr,
+                                   BM: tl.constexpr,
+                                   NEED_GW: tl.constexpr, NEED_D: tl.constexpr,
+                                   NEED_P: tl.constexpr, NEED_N: tl.constexpr,
+                                   DIM: tl.constexpr, IS0: tl.constexpr, IS1: tl.constexpr,
+                                   BD: tl.constexpr, HAS_GH: tl.constexpr, NEED_S: tl.constexpr,
+                                   CHUNK: tl.constexpr):
+    """One program per kernel; its unique vertices are contiguous (keys sorted kernel-major).
+
+    Walks them CHUNK at a time; only vertices with a nonzero adjoint load spectral or
+    embedding rows (top-k leaves ~95% at exactly zero). Every gradient is summed in
+    registers and written once, with no atomics. The metric adjoint is linear in each
+    corner offset e_v - source, so with GA[u] the summed float64 corner weights the
+    source gradient is -sum_u GA[u] (e_v - source).
+    """
+    k = tl.program_id(0)
+    begin = tl.load(OFFS+k)
+    end = tl.load(OFFS+k+1)
+    if end > begin:
+        mode = tl.arange(0, BM)
+        grid = tl.arange(0, 4)
+        dim = tl.arange(0, BD)
+        lane = tl.arange(0, CHUNK)
+        gi = tl.load(GI+k*4+grid)
+        gw = tl.load(GW+k*4+grid)
+        decay = tl.load(DECAY+k*MODES+mode, mode < MODES, 0.)
+        phi = tl.load(PHI+k*MODES+mode, mode < MODES, 0.)
+        norm = tl.load(NORM+k)
+        acc_raw = tl.zeros((4, BM), tl.float32)
+        gnorm = tl.zeros((CHUNK,), tl.float32)
+        acc_s = tl.zeros((BD,), tl.float64)
+        source = tl.zeros((BD,), tl.float64)
+        if NEED_S:
+            source = tl.load(SOURCE+k*DIM+dim, dim < DIM, 0.).to(tl.float64)
+        for base in range(begin, end, CHUNK):
+            u = base+lane
+            inside = u < end
+            if HAS_GH:
+                gh = tl.load(GVH+u, inside, 0.)
+                live = gh != 0.
+                if tl.sum(live.to(tl.int32), 0) > 0:
+                    v = tl.load(KV+u, live, 0)
+                    for c in tl.static_range(4):
+                        cell = tl.sum(tl.where(grid == c, gi, 0), 0)
+                        raw = tl.load(EVEC+cell*ES0+v[:, None]*ES1+mode[None, :]*ES2,
+                                      live[:, None] & (mode[None, :] < MODES), 0.)
+                        row = tl.sum((gh/norm)[:, None]*raw, 0)
+                        acc_raw += tl.where(grid[:, None] == c, row[None, :], 0.)
+                    gnorm -= gh*tl.load(HEAT+u, live, 0.)/norm
+            if NEED_S:
+                ga = tl.load(GA+u, inside, 0.)
+                lives = ga != 0.
+                if tl.sum(lives.to(tl.int32), 0) > 0:
+                    v = tl.load(KV+u, lives, 0)
+                    e = tl.load(EMBED+v[:, None]*IS0+dim[None, :]*IS1,
+                                lives[:, None] & (dim[None, :] < DIM), 0.).to(tl.float64)
+                    acc_s += tl.sum(ga[:, None]*tl.where(lives[:, None], e-source[None, :], 0.), 0)
+        if HAS_GH:
+            mixed_acc = tl.sum(acc_raw*gw[:, None], 0)
+            if NEED_D:
+                tl.store(GD+k*MODES+mode, mixed_acc*phi, mode < MODES)
+            if NEED_P:
+                tl.store(GP+k*MODES+mode, decay*mixed_acc, mode < MODES)
+            if NEED_GW:
+                tl.store(GGW+k*4+grid, tl.sum(acc_raw*(decay*phi)[None, :], 1))
+            if NEED_N:
+                tl.store(GN+k, tl.sum(gnorm, 0))
+        if NEED_S:
+            tl.store(GS+k*DIM+dim, (-acc_s).to(tl.float32), dim < DIM)

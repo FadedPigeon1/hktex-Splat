@@ -8,6 +8,7 @@ from hktex_splatting.rendering.triangle_tile_layout import build_triangle_tile_l
 
 
 class PreparedGeometry:
+    """Fixed camera face IDs/barycentrics with a triangle/tile layout and device copies."""
     def __init__(self, face_count, face_ids, bary, device='cpu', tile_size=8,
                  dispatch_backend='original'):
         if dispatch_backend not in ('original', 'stable'):
@@ -22,7 +23,6 @@ class PreparedGeometry:
         self.face_count, self.tile_size = face_count, tile_size
         self.requested_device = torch.device(device)
         self._layout = build_triangle_tile_layout(self._ids, face_count, tile_size)
-        self._lengths = np.diff(self._layout.patch_offsets)
         self._face_counts = np.bincount(self._layout.patch_faces, minlength=face_count)
         self._face_starts = np.r_[0, np.cumsum(self._face_counts)]
         self._foreground = np.flatnonzero(self._ids.ravel() >= 0).astype(np.int32)
@@ -41,19 +41,16 @@ class PreparedGeometry:
 
     def _cpu_arrays(self):
         return (self._ids, self._bary, self._layout.pixels, self._layout.patch_offsets,
-                self._layout.patch_faces, self._layout.patch_tiles, self._lengths,
+                self._layout.patch_faces, self._layout.patch_tiles,
                 self._face_counts, self._face_starts, self._foreground, self._foreground_faces)
-
-
-    @property
-    def device_bytes(self):
-        return sum(t.numel()*t.element_size() for t in self._buffers)
 
     @property
     def dispatch_backend(self):
+        """Dispatch backend fixed at construction: 'original' or 'stable'."""
         return self._dispatch_backend
 
     def buffers_valid(self):
+        """True while the device buffers are the same objects with unchanged versions."""
         buffers = (self.bary, self.face_ids, self.patch_offsets, self.pixels)
         return (all(a is b for a, b in zip(buffers, self._buffers)) and
                 tuple(t._version for t in buffers) == self._versions)

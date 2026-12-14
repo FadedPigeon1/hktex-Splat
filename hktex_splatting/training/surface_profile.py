@@ -10,17 +10,20 @@ import numpy as np
 
 
 class SurfaceStageProfiler:
+    """Time trainer stages for steps [start, start+steps) with CUDA synchronization."""
     def __init__(self, torch, trainer, start, steps):
         self.torch, self.trainer = torch, trainer
         self.start, self.steps = start, steps
         self.rows, self.reuse = {}, []
 
     def active(self):
+        """True after the initial receipt while the step is inside the profiled window."""
         return (getattr(self.trainer, '_initial_recorded', False) and
                 self.start <= self.trainer.step_index < self.start+self.steps)
 
     @contextmanager
     def stage(self, name):
+        """Add the synchronized wall time of the block to rows[name] when active."""
         if not self.active():
             yield
             return
@@ -35,6 +38,7 @@ class SurfaceStageProfiler:
             row['wall_seconds'] += time.perf_counter()-begin
 
     def samples(self, ids):
+        """Record per-triangle sample reuse for face IDs (negative IDs ignored) when active."""
         if self.active():
             if isinstance(ids,self.torch.Tensor):
                 # Profiling-only host diagnostics; production geometry stays GPU-resident.
@@ -46,6 +50,7 @@ class SurfaceStageProfiler:
 
     @contextmanager
     def install(self):
+        """Temporarily wrap the profiled methods; restore the originals on exit."""
         saved = []
         def wrap(obj, name, label):
             own = name in vars(obj)
@@ -85,6 +90,7 @@ class SurfaceStageProfiler:
             del self.trainer.surface_profiler
 
     def summary(self):
+        """Stage timings, sample-reuse rows and the measurement scope."""
         return dict(start=self.start, requested_steps=self.steps, stages=self.rows,
             sample_reuse=self.reuse,
             scope='Synchronized inclusive wall times; nested stages overlap. Do not sum rows. '

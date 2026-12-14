@@ -9,6 +9,7 @@ import json
 import math
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -44,13 +45,73 @@ def batch_window(pool_size, batch_size, visit):
     return (visit * count) % pool_size, count
 
 
-def write_report(path, args, setup_seconds, results, *, frames=(), profiles=None):
+def author_orbit_cameras(dataset, renderer, mi, torch, *, resolution, seed, train_views, heldout_views):
+    """Draw disjoint camera pools with the upstream sampler and camera transform."""
+    from hktex_splatting.utils.reference_assets import _camera_from_record
+
+    if dataset.has_tiles():
+        raise ValueError('Author orbit replay requires an upstream config without random crops')
+    train_names = [f'orbit_train_{i:02d}' for i in range(train_views)]
+    heldout_names = [f'orbit_heldout_{i:02d}' for i in range(heldout_views)]
+    definitions = {}
+    for names, pool_seed in ((train_names, seed), (heldout_names, seed + 1)):
+        if not names:
+            continue
+        with torch.random.fork_rng(devices=[]):
+            torch.random.default_generator.manual_seed(pool_seed)
+            batch = dataset.sample_N(len(names))
+        for i, name in enumerate(names):
+            fields = {key: values[i].item() for key, values in batch['cameras'].items()}
+            sensor = renderer.get_camera_params(**fields, **batch['extra_overrides'])
+            if sensor['type'] != 'perspective':
+                raise ValueError('Author orbit replay requires a perspective camera')
+            origin = sensor['to_world'] @ mi.ScalarPoint3f(0., 0., 0.)
+            definitions[name] = _camera_from_record(
+                dict(position=list(origin), target=[0., 0., 0.],
+                     fov_y_degrees=float(sensor['fov']), upstream_sample=fields), name, resolution)
+    return definitions, train_names, heldout_names
+
+
+def integrate_principled_environment(mi, *, view_bins=128, elevation_bins=64, azimuth_bins=128):
+    """Integrate the upstream default principled BRDF against a unit sky."""
+    import numpy as np
+
+    # Midpoint quadrature in solid angle. Mitsuba eval includes the output cosine.
+    cos_view = np.linspace(0., 1., view_bins, dtype=np.float32).clip(1e-4, 1.)
+    cos_light = (np.arange(elevation_bins, dtype=np.float32) + .5) / elevation_bins
+    phi = (np.arange(azimuth_bins, dtype=np.float32) + .5) * (2 * np.pi / azimuth_bins)
+    mu, z, phi = (value.ravel() for value in np.meshgrid(cos_view, cos_light, phi, indexing='ij'))
+    si = mi.SurfaceInteraction3f()
+    si.wi = mi.Vector3f(mi.Float(np.sqrt(1 - mu**2)), 0., mi.Float(mu))
+    radius = np.sqrt(1 - z**2)
+    light_dir = mi.Vector3f(mi.Float(radius*np.cos(phi)), mi.Float(radius*np.sin(phi)), mi.Float(z))
+    context = mi.BSDFContext()
+
+    def integrate(rgb):
+        bsdf = mi.load_dict({'type': 'principled', 'base_color': {'type': 'rgb', 'value': rgb}})
+        value = bsdf.eval(context, si, light_dir).numpy()
+        return (2 * np.pi * value.reshape(3, view_bins, -1).mean(axis=2, dtype=np.float64)).T
+
+    black = integrate([0., 0., 0.])
+    white = integrate([1., 1., 1.])
+    gain = white - black
+    probe = [.2, .4, .7]
+    if (not np.isfinite(white).all() or not np.isfinite(black).all() or
+            np.any(gain < 0) or not np.allclose(black, black[:, :1], atol=2e-5, rtol=0.) or
+            not np.allclose(gain, gain[:, :1], atol=2e-5, rtol=0.) or
+            not np.allclose(integrate(probe), black + gain * probe, atol=2e-5, rtol=0.)):
+        raise RuntimeError('Default Mitsuba material is incompatible with the constant-environment table')
+    return np.column_stack((black[:, 0], gain[:, 0])).astype(np.float32)
+
+
+def write_report(path, args, setup_seconds, results, *, frames=(), profiles=None, author_images=None):
     if args.timing_only:
         lines = ['# Original Mitsuba HKTex versus lit HKS update timing', '',
                  'Timing only. Camera projection agreement is reported in metrics.json. '
                  'This run does not establish comparable image quality.', '',
                  f'Common setup and target generation: {setup_seconds:.3f} s.', '',
-                 f'Training ray budget per update: {args.batch_rays}.', '',
+                 f'Training ray budget per update: {args.batch_rays}. HKS lighting: {args.hks_lighting}.', '',
+                 f'Camera protocol: {args.camera_protocol}. See camera_sequence.json for the sampled poses.', '',
                  '| Method | Updates | Synchronized training (s) | ms/update |',
                  '|---|---:|---:|---:|']
         for label, rows in results.items():
@@ -74,11 +135,12 @@ def write_report(path, args, setup_seconds, results, *, frames=(), profiles=None
         'Shared fixed-camera, object-foreground Mitsuba targets without a ground plane. '
         'Quality scores use only foreground pixels with verified projection, face and hit position agreement. '
         'Native retains its '
-        'ray integrator and optimizer loop. HKS freshly rasterizes and uses analytic GGX. '
+        f'ray integrator and optimizer loop. HKS freshly rasterizes with {args.hks_lighting} lighting. '
         'Training times include synchronization and first-update compilation. '
         'Target generation and held-out evaluations are timed separately.', '',
         'Both arms cycle through the same shuffled foreground pixels and scale the author’s '
         'epoch-based learning-rate schedule to the requested number of optimizer updates.', '',
+        f'Camera protocol: {args.camera_protocol}. See camera_sequence.json for the sampled poses.',
         f'Common setup and target generation: {setup_seconds:.3f} s.',
         f'Held-out target: {args.target_psnr:g} dB (linear RGB clipped to [0, 1]).', '',
         '| Method | Updates | Training (s) | Evaluation (s) | Final PSNR (dB) | First observed target (s) | Final kernels |',
@@ -115,6 +177,21 @@ def write_report(path, args, setup_seconds, results, *, frames=(), profiles=None
         mem = rows[-1]['torch_peak_memory']
         lines.append(f"| {label} | {mem['allocated_bytes']/1024**3:.3f} | {mem['reserved_bytes']/1024**3:.3f} |")
     lines.extend(['', 'Mitsuba, Dr.Jit and OptiX allocations are outside the PyTorch memory counters.', ''])
+    if author_images:
+        lines.extend(['### Final full-image metrics using the authors’ metric functions', '',
+                      'Computed on the complete held-out 8-bit sRGB images, including background. '
+                      'Mitsuba uses the original tiled renderer and OptiX denoiser. '
+                      'These scores use a different pixel domain and color space from the training curve.', '',
+                      '| Method | MSE | PSNR (dB) | SSIM | MS-SSIM | LPIPS ↓ | Final render (s) | PT (KiB) | NPZ (KiB) |',
+                      '|---|---:|---:|---:|---:|---:|---:|---:|---:|'])
+        for label, row in author_images['methods'].items():
+            values = row['metrics']
+            lines.append(f"| {label} | {values['mse']:.6f} | {values['psnr']:.3f} | "
+                         f"{values['ssim']:.4f} | {values['ms_ssim']:.4f} | {values['lpips']:.4f} | "
+                         f"{sum(row['view_render_seconds'].values()):.3f} | "
+                         f"{row['torch_kib']:.1f} | {row['numpy_kib']:.1f} |")
+        lines.extend(['', 'Render time covers the held-out views after renderer and KNN setup. Setup, target rendering, '
+                      'and image-metric time are reported separately in metrics.json.', ''])
     if profiles:
         lines.append('This is a diagnostic profile. Synchronized stage timings overlap and add overhead. '
                      'Use the unprofiled run for speed claims.')
@@ -155,6 +232,16 @@ def execute(args):
     def sync():
         dr.sync_thread()
         torch.cuda.synchronize()
+
+    if args.author_image_metrics:
+        # Preflight the pretrained LPIPS dependency before starting any optimization.
+        from pathlib import PurePosixPath
+        from torchvision.models import SqueezeNet1_1_Weights
+
+        weights = SqueezeNet1_1_Weights.DEFAULT
+        checkpoint = Path(torch.hub.get_dir()) / 'checkpoints' / PurePosixPath(weights.url).name
+        if not checkpoint.is_file():
+            raise FileNotFoundError(f'Cache the upstream LPIPS backbone before launching: {weights.url} → {checkpoint}')
 
     profiles = {}
 
@@ -214,12 +301,16 @@ def execute(args):
         'trainer.network.eigen_albo.use_precomputed=true',
         'trainer.network.eigen_albo.error_if_not_precomputed=true',
         'trainer.data_initialisation_random_ratio=1.0',
-        'trainer.loss_type=l1_loss', 'trainer.use_linear_gamma_space=false',
+        'trainer.loss_type=l1_loss',
+        *(['trainer.use_linear_gamma_space=false'] if args.loss_space == 'linear' else []),
         'trainer.use_hdr=false', 'renderer.ground_plane_config.activated=false',
         *(['trainer.network.tracer.avoid_holes=false'] if args.boundary_stop else []),
     ], n_gpus=1)
     if cfg.trainer_type != 'trainers.uv-texture-mitsuba-ray' or not cfg.trainer.use_knn_implementation:
         raise ValueError('Expected the original KNN Mitsuba ray trainer configuration')
+    if args.author_image_metrics and (cfg.renderer.emitter_config.envmap_path is not None or
+            cfg.renderer.integrator_config.hide_emitters):
+        raise ValueError('Full-image evaluation requires a visible constant Mitsuba environment')
     schedule = scale_epoch_schedulers(cfg.trainer.optimizers, cfg.optim.iters, args.iterations)
     print(f'Learning-rate schedule: {schedule}', flush=True)
     seed_everything(args.seed)
@@ -241,14 +332,40 @@ def execute(args):
     print('Rasterizer ready. Loading original HKTex model and spectral data.', flush=True)
     native = RecordedRayTrainer(cfg.trainer, data, renderer_cfg=cfg.renderer)
     model_state = {key: value.detach().cpu().clone() for key, value in native.model.state_dict().items()}
-    definitions = cameras(path=args.cameras, resolution=args.resolution)
+    if args.camera_protocol == 'author-orbit':
+        definitions, train_names, heldout_names = author_orbit_cameras(
+            data.train_dataset, native.renderer, mi, torch, resolution=args.resolution, seed=args.seed,
+            train_views=args.orbit_train_views or cfg.data.batch_size,
+            heldout_views=0 if args.timing_only else args.orbit_heldout_views or cfg.renderer.n_rotating_frames)
+        if not args.timing_only and not heldout_names:
+            raise ValueError('Author orbit quality evaluation requires at least one held-out view')
+    else:
+        definitions = cameras(path=args.cameras, resolution=args.resolution)
+        train_names = ('top', 'side', 'three_quarter', 'logo_closeup')
+        heldout_names = ('heldout_left', 'heldout_right')
+    (args.output / 'camera_sequence.json').write_text(json.dumps(
+        dict(protocol=args.camera_protocol, training=train_names, heldout=heldout_names,
+             definitions=definitions), indent=2) + '\n')
     camera_config = OmegaConf.to_container(cfg.renderer.camera_config, resolve=True)
     camera_config.update(img_width=args.resolution, img_height=args.resolution, near_clip=args.near)
     if camera_config['camera_type'] != 'perspective':
         raise ValueError('Matched center rays require a perspective sensor')
     triangles = raster.vertices[raster.faces.long()]
-    normals = torch.nn.functional.normalize(torch.linalg.cross(
-        triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]), dim=1)
+    if args.hks_lighting == 'mitsuba-environment':
+        emitter = cfg.renderer.emitter_config
+        if emitter.envmap_path is not None or cfg.renderer.mitsuba_mesh_config.twosided:
+            raise ValueError('Mitsuba-environment lighting requires a constant emitter and a one-sided mesh')
+        response = integrate_principled_environment(mi) * float(emitter.radiance)
+        lighting = dict(mode='constant_environment',
+                        response_table=torch.tensor(response, device=raster.vertices.device))
+        vertex_normals = torch.tensor(np.asarray(data.mesh.vertex_normals), dtype=raster.vertices.dtype,
+                                      device=raster.vertices.device)
+        normals = None
+    else:
+        lighting = dict(mode='ggx', roughness=.112565)
+        vertex_normals = None
+        normals = torch.nn.functional.normalize(torch.linalg.cross(
+            triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]), dim=1)
     del triangles
     mesh_no_texture = native.renderer.mesh_notex_to_mitsuba(data.mesh)
     visibility_scene = native.renderer.make_scene(mesh_no_texture, with_params=False)
@@ -322,7 +439,7 @@ def execute(args):
         return dict(name=name, camera=camera, ids=ids.clone(), pixels=pixels, ray_batch=ray_batch,
                     target=target_rgb, alignment=alignment,
                     raster_hit_faces=kept_faces, raster_hit_points=positions[kept],
-                    light_normal=normals[kept_faces])
+                    light_normal=None if vertex_normals is not None else normals[kept_faces])
 
     def make_rays(trainer, batch, spp, indices):
         o, d, wavelengths = batch['ray_data']
@@ -345,8 +462,7 @@ def execute(args):
         return torch.cat(parts) if len(parts) > 1 else parts[0]
 
     print('Preparing shared Mitsuba targets.', flush=True)
-    train_frames = [prepare_frame(name, i, training=True)
-                    for i, name in enumerate(('top', 'side', 'three_quarter', 'logo_closeup'))]
+    train_frames = [prepare_frame(name, i, training=True) for i, name in enumerate(train_names)]
     sampler = np.random.default_rng(args.seed)
     for i, frame in enumerate(train_frames):
         pool = len(frame['pixels'])
@@ -368,7 +484,7 @@ def execute(args):
     evaluation_scene = None
     if not args.timing_only:
         heldout = [prepare_frame(name, i + len(train_frames), training=False)
-                   for i, name in enumerate(('heldout_left', 'heldout_right'))]
+                   for i, name in enumerate(heldout_names)]
         evaluation_mesh, _ = native.renderer.mesh_to_mitsuba(data.mesh, native.model)
         evaluation_scene = native.renderer.make_scene(evaluation_mesh, with_params=False)
         del evaluation_mesh
@@ -388,9 +504,12 @@ def execute(args):
         fids = ids.flatten()[pixels]
         selected.view(-1)[pixels] = fids
         bc = bary.reshape(-1, 3)[pixels]
-        positions = (raster.vertices[raster.faces.long()[fids.long()]] * bc[:, :, None]).sum(1)
+        vertices = raster.faces.long()[fids.long()]
+        positions = (raster.vertices[vertices] * bc[:, :, None]).sum(1)
+        shading_normals = ((vertex_normals[vertices] * bc[:, :, None]).sum(1)
+                           if vertex_normals is not None else frame['light_normal'])
         batch = dict(face_id=fids, bary=bc, _camera_device=True, _camera_ids=selected,
-                     _camera_bary=bary, _camera_pixels=pixels, lighting_normal=frame['light_normal'],
+                     _camera_bary=bary, _camera_pixels=pixels, lighting_normal=shading_normals,
                      lighting_view=positions.new_tensor(frame['camera']['position']) - positions)
         if density:
             rgb, tape = surface_forward(trainer.hks, batch, trace=True)
@@ -475,12 +594,127 @@ def execute(args):
         return rows
 
     def save_image(label, frame, rgb):
-        from PIL import Image
         image = rgb.new_zeros((args.resolution**2, 3))
         image[frame['pixels']] = rgb
+        save_bitmap(label, frame['name'], display_rgb(image.reshape(args.resolution, args.resolution, 3)))
+
+    def display_rgb(image):
         srgb = torch.where(image <= .0031308, 12.92*image, 1.055*image.pow(1/2.4)-.055)
-        pixels = (255*srgb.clamp(0, 1)).round().byte().reshape(args.resolution, args.resolution, 3)
-        Image.fromarray(pixels.cpu().numpy()).save(args.output / f'{label}_{frame["name"]}.png')
+        return (255*srgb.clamp(0, 1)).round().byte().cpu()
+
+    def save_bitmap(label, view, pixels):
+        from PIL import Image
+        Image.fromarray(pixels.numpy()).save(args.output / f'{label}_{view}.png')
+
+    @torch.no_grad()
+    def render_author_mitsuba(trainer, *, target=False):
+        from hktex.rendering.uv_texture_renderer import UVTextureRenderer
+
+        sync()
+        started = time.perf_counter()
+        renderer = (UVTextureRenderer(OmegaConf.to_container(cfg.renderer, resolve=True))
+                    if target else trainer._get_renderer())
+        mesh = (renderer.mesh_to_mitsuba(trainer.gt_mesh) if target else
+                renderer.mesh_to_mitsuba(data.mesh, trainer.model)[0])
+        previous = None
+        try:
+            if not target:
+                previous = trainer.model.inference_mode(True)
+                trainer.prepare_knn()
+            sync()
+            setup_seconds = time.perf_counter() - started
+            images, view_seconds = [], {}
+            for frame in heldout:
+                camera = frame['camera']
+                started = time.perf_counter()
+                # The original tiled renderer re-creates its camera on each crop.
+                renderer.cfg.camera_config.img_width = camera['width']
+                renderer.cfg.camera_config.img_height = camera['height']
+                renderer.cfg.camera_config.fov = camera['fov_y_degrees']
+                renderer.cfg.camera_config.near_clip = args.near
+                renderer.change_camera_param(to_world=mi.ScalarTransform4f().look_at(
+                    origin=camera['position'], target=camera['target'], up=camera['up']))
+                image = renderer.render(mesh, denoise=True)
+                bitmap = mi.Bitmap(image).convert(pixel_format=mi.Bitmap.PixelFormat.RGB,
+                    component_format=mi.Struct.Type.UInt8, srgb_gamma=True)
+                sync()
+                view_seconds[frame['name']] = time.perf_counter() - started
+                pixels = torch.from_numpy(np.array(bitmap, copy=True))
+                images.append(pixels)
+                save_bitmap('Full target' if target else 'Full Native', frame['name'], pixels)
+        finally:
+            renderer.flush_cache()
+            if previous is not None:
+                trainer.reset_knn()
+                trainer.model.inference_mode(previous)
+        return torch.stack(images), dict(setup_seconds=setup_seconds, view_render_seconds=view_seconds)
+
+    @torch.no_grad()
+    def render_author_hks(trainer):
+        images, view_seconds = [], {}
+        for i, frame in enumerate(heldout):
+            sync()
+            started = time.perf_counter()
+            ids = frame['ids']
+            pixels = torch.where(ids.view(-1) >= 0)[0]
+            full = dict(frame, pixels=pixels)
+            if normals is not None:
+                full['light_normal'] = normals[ids.view(-1)[pixels].long()]
+            foreground = predict_hks(trainer, full, i)
+            sky = float(cfg.renderer.emitter_config.radiance)
+            image = foreground.new_full((ids.numel(), 3), sky)
+            image[pixels] = foreground
+            bitmap = display_rgb(image.reshape(*ids.shape, 3))
+            sync()
+            view_seconds[frame['name']] = time.perf_counter() - started
+            images.append(bitmap)
+            save_bitmap('Full HKS', frame['name'], bitmap)
+        return torch.stack(images), dict(setup_seconds=0., view_render_seconds=view_seconds)
+
+    def score_author_images(trainer, images, targets, timing):
+        from hktex.utils.metrics import compute_all_image_metrics
+
+        started = time.perf_counter()
+        pred, target = images.float() / 255., targets.float() / 255.
+        metrics = compute_all_image_metrics(pred, target)
+        metrics['mse'] = (pred - target).square().mean().item()
+        if not all(math.isfinite(v) for v in metrics.values()):
+            raise RuntimeError(f'Nonfinite full-image metrics: {metrics}')
+        metric_seconds = time.perf_counter() - started
+        # Measure the same two compressed formats as the authors without keeping checkpoints.
+        with TemporaryDirectory() as folder:
+            torch_kib, numpy_kib = trainer.save_model(str(Path(folder) / 'model.pt'))
+        return dict(**timing, metric_seconds=metric_seconds, metrics=metrics,
+                    torch_kib=torch_kib, numpy_kib=numpy_kib)
+
+    if cfg.trainer.use_hdr:
+        raise ValueError('The HKS arm mirrors only the clipped (use_hdr=false) native loss')
+    tone_map = bool(cfg.trainer.use_linear_gamma_space)
+
+    def loss_space(x):
+        """Torch copy of MitsubaRayTrainer's loss transform: clip, then the optional log/gamma tone-map."""
+        # --hks-loss-floor: the author tone-map has an infinite slope at exactly 0, which the
+        # noise-free HKS output reaches once a colour is projected to 0 (native's path-traced
+        # radiance rarely does). A floor changes the function only below that radiance.
+        x = x.clamp(args.hks_loss_floor, 1.)
+        if not tone_map:
+            return x
+        eps = 1e-6
+        v = (torch.log(x * float(1 << 16) + eps) - math.log(eps)) / (math.log(1. + eps) - math.log(eps))
+        return 1.055 * v.pow(1. / 2.4) - .055
+
+    if tone_map:
+        from hktex.utils.color import linear_to_gamma_dr, to_log_dr
+        probe = torch.linspace(0., 1., 4097, device='cuda')
+        reference = linear_to_gamma_dr(to_log_dr(mi.TensorXf(probe) * (1 << 16))).torch()
+        # Exactly 0 differs by ~8e-4: drjit leaves a float32 rounding residue in log(x+eps)-log(eps),
+        # which the steep gamma power amplifies. From 1e-5 up both agree to float32 rounding.
+        resolved = probe >= 1e-5
+        mismatch = (loss_space(probe) - reference)[resolved].abs().max().item()
+        if not mismatch <= 1e-5:
+            raise RuntimeError(f'HKS loss transform differs from the native drjit transform by {mismatch:.3g}')
+        print(f'Loss space: author log/gamma tone-map in both arms (torch vs drjit max diff {mismatch:.2g} for x >= 1e-5; '
+              f'at x = 0: {loss_space(probe[:1]).item():.5f} vs {reference[0].item():.5f})', flush=True)
 
     def hks_train(trainer, evaluate):
         evaluate(trainer, 0)
@@ -489,8 +723,10 @@ def execute(args):
             trainer.profile_state.step_index = step
             pool, indices = training_sample(step)
             frame = dict(pool)
-            for key in ('pixels', 'target', 'light_normal', 'raster_hit_faces', 'raster_hit_points'):
+            for key in ('pixels', 'target', 'raster_hit_faces', 'raster_hit_points'):
                 frame[key] = pool[key][indices]
+            if pool['light_normal'] is not None:
+                frame['light_normal'] = pool['light_normal'][indices]
             for optimizer in trainer.optimizers:
                 trainer.foreach_callback(lambda cb: cb.on_before_zero_grad(trainer, optimizer))
                 optimizer.zero_grad()
@@ -507,15 +743,17 @@ def execute(args):
                     tape['weights'][:, :width].T[..., None].detach())
             else:
                 rgb = predict_hks(trainer, frame, 0)
-            loss = (rgb - frame['target']).abs().sum(dim=1).mean()
+            # Same per-ray L1 as native (dot(err, 1), mean) on the same clipped/tone-mapped values.
+            predicted, target = loss_space(rgb), loss_space(frame['target'])
+            loss = (predicted - target).abs().sum(dim=1).mean()
             torch._assert_async(torch.isfinite(loss), 'Nonfinite HKS training loss')
             # Use the original first-hit statistics and density controllers in both arms.
             if custom is None and trainer.has_density_controllers:
                 stats = trainer._ray_topk_from_first_hits(frame['raster_hit_points'], frame['raster_hit_faces'])
                 contributions, top, weights, kernel_info = stats
                 for controller in trainer.density_controllers:
-                    controller.pre_backward_step(step=step, rendered_colours=rgb.detach(),
-                        gt_colours=frame['target'], kernel_contributions=contributions,
+                    controller.pre_backward_step(step=step, rendered_colours=predicted.detach(),
+                        gt_colours=target, kernel_contributions=contributions,
                         topk_kernel_idxs=top, topk_kernel_contribs=weights)
             trainer.foreach_callback(lambda cb: cb.on_before_backward(trainer, loss))
             with stage(trainer, 'hks_backward'):
@@ -556,6 +794,23 @@ def execute(args):
     data.train_dataloader = lambda: repeat(None)
     for frame in heldout:
         save_image('Mitsuba target', frame, frame['target'])
+    target_noise = None
+    if heldout:
+        # Monte Carlo noise floor: re-render each held-out target with another seed. Two
+        # independent renders differ by 2*sigma^2 in MSE; native predictions (traced at the
+        # same spp) carry about sigma^2 of extra MSE that the noise-free HKS output does not.
+        squared, elements = 0., 0
+        for i, frame in enumerate(heldout):
+            again = trace_frame(native, native.gt_scene, frame['ray_batch'], args.seed + 30000 + i)
+            squared += (again - frame['target']).square().sum().item()
+            elements += again.numel()
+        pair_mse = squared / elements
+        target_noise = dict(spp=args.target_spp, independent_render_pair_mse=pair_mse,
+                            independent_render_pair_psnr_db=-10 * math.log10(max(pair_mse, 1e-16)),
+                            per_render_noise_variance=pair_mse / 2,
+                            scope='Held-out targets re-rendered with a different seed; native evaluation renders use the same spp')
+        print(f"Target noise floor: render-pair PSNR {target_noise['independent_render_pair_psnr_db']:.2f} dB "
+              f"(per-render variance {pair_mse / 2:.3g})", flush=True)
     initialization = tree_hash(model_state)
     supervision = tree_hash([(frame['pixels'], frame['target'], frame.get('pixel_order'))
                              for frame in train_frames + heldout])
@@ -570,7 +825,15 @@ def execute(args):
             raise RuntimeError('Native trainer did not run the expected update count')
 
     native.density_events, native.previous_kernel_count = [], native.model.model.N_sources
-    results = {'Original Mitsuba HKTex': run_arm('Native', native, predict_native, native_train)}
+    # --skip-native: diagnostic only (same targets, initial model and schedule; no comparison).
+    results = {} if args.skip_native else {'Original Mitsuba HKTex': run_arm('Native', native, predict_native, native_train)}
+    author_images = None
+    if args.author_image_metrics:
+        print('Rendering final full-frame Mitsuba targets and native predictions.', flush=True)
+        targets, target_timing = render_author_mitsuba(native, target=True)
+        images, native_timing = render_author_mitsuba(native)
+        author_images = dict(target=target_timing, methods={
+            'Original Mitsuba HKTex': score_author_images(native, images, targets, native_timing)})
     del evaluation_scene, visibility_scene, mesh_no_texture, native
     torch.cuda.empty_cache()
     dr.flush_malloc_cache()
@@ -582,9 +845,10 @@ def execute(args):
     if tree_hash(hks.model.state_dict()) != initialization:
         raise RuntimeError('Initial HKS state differs from native')
     hks.hks = SimpleNamespace(model=hks.model.model, mesh=hks.mesh, eigalbo_interp=hks.model.eigalbo_interp,
-        surface_options=dict(surface_adapter='direct', support_domain='spectral', support_cap=0,
-                             corner_evaluation='parallel', max_buffer_mib=2048, max_contributions=67108864,
-                             lighting=dict(mode='ggx', roughness=.112565)))
+        surface_options=dict(surface_adapter='direct', support_domain=args.hks_support_domain, support_cap=0,
+                             corner_evaluation='shared' if args.hks_support_domain == 'footprint' else 'parallel',
+                             footprint_tau=.01, footprint_rgb_tol=1e-3, footprint_weight_floor=0., footprint_rank_prune=False,
+                             max_buffer_mib=args.max_buffer_mib, max_contributions=args.max_contributions, lighting=lighting))
     hks.density_events, hks.previous_kernel_count = [], hks.model.model.N_sources
     if args.independent_density:
         from hktex_splatting.training.density_controllers import HksDensity
@@ -593,15 +857,46 @@ def execute(args):
     sync()
     hks_setup_seconds = time.perf_counter() - hks_setup_start
     results['Lit HKS'] = run_arm('HKS', hks, predict_hks, lambda evaluate: hks_train(hks, evaluate))
+    # Record which support engine actually ran (after training, so timing/state are untouched).
+    # The optimized adapter returns a contribution tape without 'support'; surface_forward
+    # stores the renderer's real support stats on the trainer as camera_selector_stats.
+    with torch.no_grad():
+        hks.hks.camera_selector_stats = None
+        predict_hks(hks, heldout[0] if heldout else train_frames[0], 0)
+    hks_support = {k: (v if isinstance(v, (int, float, str, bool, type(None))) else str(v))
+                   for k, v in (getattr(hks.hks, 'camera_selector_stats', None) or {}).items()}
+    hks.reset_knn()
+    expected_backend = 'kernel_footprint' if args.hks_support_domain == 'footprint' else None
+    if expected_backend and hks_support.get('backend') != expected_backend:
+        raise RuntimeError(f'HKS arm ran support backend {hks_support.get("backend")!r}, expected {expected_backend!r}')
+    print(f'HKS support engine: {hks_support}', flush=True)
+    if author_images is not None:
+        print('Rendering final full-frame HKS predictions.', flush=True)
+        images, hks_timing = render_author_hks(hks)
+        author_images['methods']['Lit HKS'] = score_author_images(hks, images, targets, hks_timing)
     metrics = dict(gpu=torch.cuda.get_device_name(), protocol=vars(args), setup_seconds=setup_seconds,
                    hks_setup_seconds=hks_setup_seconds, native_training_spp=cfg.trainer.grad_spp,
-                   learning_rate_schedule=schedule,
+                   learning_rate_schedule=schedule, hks_support=hks_support, target_noise=target_noise,
+                   loss_space=dict(mode=args.loss_space, author_tone_map=tone_map, clipped=True),
+                   native_evaluation_spp=args.target_spp,
                    initial_state_sha256=initialization, shared_targets_sha256=supervision,
                    frames=[dict(view=f['name'], **f['alignment'])
-                           for f in train_frames + heldout], methods=results, profiles=profiles)
+                           for f in train_frames + heldout], methods=results, profiles=profiles,
+                   author_image_metrics=author_images)
     (args.output / 'metrics.json').write_text(json.dumps(metrics, indent=2, default=str) + '\n')
     report = args.output / 'comparison.md'
-    write_report(report, args, setup_seconds, results, frames=metrics['frames'], profiles=profiles)
+    write_report(report, args, setup_seconds, results, frames=metrics['frames'], profiles=profiles,
+                 author_images=author_images)
+    with report.open('a') as stream:
+        stream.write('\n### Verification\n\n'
+            f"HKS support engine (`--hks-support-domain {args.hks_support_domain}`): `{json.dumps(hks_support, sort_keys=True)}`.\n\n"
+            f"Native: original `{cfg.trainer.base_integrator}` integrator, max depth {cfg.trainer.integrator_max_depth}, "
+            f"{cfg.trainer.grad_spp} gradient samples per ray; held-out predictions traced at {args.target_spp} spp (HKS output is noise-free).\n\n"
+            f"Loss (both arms): per-ray L1 on clipped RGB{' after the author log/gamma tone-map' if tone_map else ' in linear space'} "
+            f"(`--loss-space {args.loss_space}`). Initial kernels: {args.kernels}; {args.iterations} updates.\n\n"
+            + (f"Target Monte Carlo noise floor: independent render pair PSNR {target_noise['independent_render_pair_psnr_db']:.2f} dB "
+               f"(per-render variance {target_noise['per_render_noise_variance']:.3g}); native held-out MSE includes about one such variance.\n"
+               if target_noise else ''))
     print(f'RAY_TRAINING_REPORT={report.resolve()}', flush=True)
 
 
@@ -610,10 +905,17 @@ def main():
     parser.add_argument('--config', type=Path, default=ROOT / 'configs/multiview_hktex_knn_ray_small.yaml')
     parser.add_argument('--renderer-config', type=Path, default=ROOT / 'configs/render_ray.yaml')
     parser.add_argument('--mesh', type=Path, default=ROOT / 'data/converse/prepared/converse__free.glb')
-    parser.add_argument('--cameras', type=Path, default=ROOT / 'data/converse/cameras.json')
+    parser.add_argument('--camera-protocol', choices=('author-orbit', 'recorded'),
+        help='Use a seeded pool from the upstream camera sampler (default) or recorded views.')
+    parser.add_argument('--cameras', type=Path, help='Recorded camera JSON for replaying an earlier comparison.')
+    parser.add_argument('--orbit-train-views', type=int, help='Defaults to the original camera batch size.')
+    parser.add_argument('--orbit-heldout-views', type=int, help='Defaults to the original rotating-frame count.')
     parser.add_argument('--resolution', type=int, default=64)
-    parser.add_argument('--kernels', type=int, default=1000)
-    parser.add_argument('--iterations', type=int, default=8)
+    parser.add_argument('--kernels', type=int, default=1000,
+        help='Initial kernels (overrides n_sources). The upstream multiview_hktex_knn_ray_small.yaml uses 5000.')
+    parser.add_argument('--iterations', type=int, default=8,
+        help='Optimizer updates. The upstream small ray config trains 60 epochs x 64 updates = 3840; its '
+             'density-control steps are absolute, so only 3840 reproduces their schedule unscaled.')
     parser.add_argument('--batch-rays', type=int, default=128,
         help='Maximum shared foreground pixels per training update; held-out frames use all shared pixels.')
     parser.add_argument('--eval-every', type=int, default=4)
@@ -622,18 +924,45 @@ def main():
     parser.add_argument('--profile-steps', type=int, default=0, help='Diagnostic profiling window length.')
     parser.add_argument('--target-spp', type=int, default=32)
     parser.add_argument('--target-psnr', type=float, default=20.)
+    parser.add_argument('--author-image-metrics', action='store_true',
+        help='Also evaluate full sRGB images with the original HKTex metric functions and inference renderer.')
+    parser.add_argument('--hks-lighting', choices=('mitsuba-environment', 'directional-ggx'),
+        default='mitsuba-environment', help='Match the constant Mitsuba emitter or replay the older directional shader.')
     parser.add_argument('--timing-only', action='store_true',
         help='Time training updates without held-out evaluation. Report projection mismatches as warnings.')
     parser.add_argument('--independent-density', action='store_true',
         help='Use original density control for Mitsuba and the HKS residual/cost policy for lit HKS.')
     parser.add_argument('--boundary-stop', action='store_true',
         help='Stop geodesic updates at mesh boundaries in both arms.')
+    parser.add_argument('--hks-loss-floor', type=float, default=0.,
+        help='Lower clip of the HKS loss input (0 = exactly the native transform).')
+    parser.add_argument('--max-buffer-mib', type=int, default=2048, help='HKS scratch budget (MiB)')
+    parser.add_argument('--max-contributions', type=int, default=67108864, help='HKS pixel-contribution budget')
+    parser.add_argument('--skip-native', action='store_true',
+        help='Diagnostic: train only the HKS arm on the shared targets/initial model. Not a comparison.')
+    parser.add_argument('--loss-space', choices=('author', 'linear'), default='author',
+        help="author: keep the config's use_linear_gamma_space (the upstream ray configs log/gamma tone-map "
+             'prediction and target before L1, in both arms); linear: plain L1 on clipped linear RGB.')
+    parser.add_argument('--hks-support-domain', choices=('spectral', 'footprint'), default='spectral',
+                        help='footprint: kernel-driven Heat-Kernel Splatting with the splat-128 settings '
+                             '(tau 0.01, no weight floor, shared corners); spectral: pixel-driven KNN-50')
     parser.add_argument('--near', type=float, default=.01)
     parser.add_argument('--seed', type=int, default=0)
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')
     parser.add_argument('--output', type=Path, default=ROOT / 'experiments' / f'ray_training_{stamp}')
     parser.add_argument('--execute', action='store_true')
     args = parser.parse_args()
+    if args.camera_protocol is None:
+        args.camera_protocol = 'recorded' if args.cameras is not None else 'author-orbit'
+    if args.camera_protocol == 'recorded':
+        if args.cameras is None:
+            args.cameras = ROOT / 'data/converse/cameras.json'
+        if args.orbit_train_views is not None or args.orbit_heldout_views is not None:
+            parser.error('Orbit view counts require --camera-protocol author-orbit')
+    elif args.cameras is not None:
+        parser.error('--cameras requires --camera-protocol recorded')
+    if any(count is not None and count < 1 for count in (args.orbit_train_views, args.orbit_heldout_views)):
+        parser.error('Orbit view counts must be positive')
     if min(args.resolution, args.kernels, args.iterations, args.batch_rays, args.eval_every,
            args.eval_batch_rays, args.target_spp) < 1:
         parser.error('Resolution, kernels, updates, batch rays, evaluation interval and target SPP must be positive')
@@ -642,11 +971,15 @@ def main():
         parser.error('The profile window must fit within the training updates')
     if args.profile_steps and args.timing_only:
         parser.error('Use a separate diagnostic profile without --timing-only')
+    if args.author_image_metrics and (args.timing_only or args.resolution < 176):
+        parser.error('Full-image metrics require resolution >=176 for MS-SSIM and held-out evaluation')
     if not math.isfinite(args.target_psnr) or not 0 < args.near < math.inf:
         parser.error('PSNR must be finite and the near plane must be finite and positive')
     if args.independent_density and args.kernels >= 5000:
         parser.error('The HKS policy needs fewer than 5000 initial kernels to leave room for densification')
     for source in (args.config, args.renderer_config, args.mesh, args.cameras):
+        if source is None:
+            continue
         if not source.is_file():
             parser.error(f'Missing input {source}')
     if args.execute:

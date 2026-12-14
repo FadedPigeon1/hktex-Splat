@@ -52,7 +52,7 @@ Before moving code, a repository search found exactly one runtime import of
 of `train_surface.py`. No renderer, optimizer, preprocessing module or benchmark
 imported it otherwise. It contains unique failure-investigation work, so it was
 preserved byte-for-byte at
-`splatting_script/benchmarks/legacy/geodesic_capture.py`. The old training-package
+`splatting_script/experiments/geodesic_capture.py`. The old training-package
 file was removed and the sole import updated. A package initializer ensures the
 archive is included by the existing non-namespace package discovery.
 

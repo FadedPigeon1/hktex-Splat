@@ -1,7 +1,7 @@
 """Group supported triangle work and emit HKS pixel contributions with Triton.
 
 GPU rendering uses three-corner coefficients and visible-pixel barycentrics.
-Main API: expand_triangle_work, group_sorted_triangle_work, _hybrid_emit, hybrid_forward.
+Main API: footprint_tile_emit, spectral_tile_emit, _hybrid_emit, hybrid_forward.
 Task expansion preserves the reference order and changes no floating field values."""
 import torch
 import triton
@@ -230,6 +230,111 @@ def _hybrid_emit(QUEUE, RANGES, COUNT, ENTRIES, ENTRY_FACES, CSR_OFFSETS,
             tl.store(RESPONSE+slot, r, found)
 
 
+@triton.jit
+def footprint_tile_emit(TILE_PIXELS, FACE_IDS, PIXEL_OFFSETS, BARY, CSR_OFFSETS,
+                        CSR_KERNELS, HEAT, METRIC, EPSILON, SHARPNESS,
+                        REC_ENTRY, REC_WEIGHT, RESPONSE, AREA: tl.constexpr,
+                        BLOCK: tl.constexpr, SIGMA: tl.constexpr,
+                        DIST_EPS: tl.constexpr, CAPTURE: tl.constexpr):
+    """Each visible tile pixel owns a contiguous copy of its face's support row."""
+    p = tl.load(TILE_PIXELS + tl.program_id(0)*AREA + tl.program_id(1))
+    if p >= 0:
+        face = tl.load(FACE_IDS + p)
+        start = tl.load(CSR_OFFSETS + face)
+        end = tl.load(CSR_OFFSETS + face + 1)
+        base = tl.load(PIXEL_OFFSETS + p)
+        for offset in range(0, end - start, BLOCK):
+            rank = offset + tl.arange(0, BLOCK)
+            entry = start + rank
+            valid = entry < end
+            kernel = tl.load(CSR_KERNELS + entry, valid, 0)
+            r, weight = _weighted_response(p, entry, kernel, valid, BARY, HEAT, METRIC,
+                                           EPSILON, SHARPNESS, SIGMA, DIST_EPS)
+            tl.store(REC_ENTRY + base + rank, entry, valid)
+            tl.store(REC_WEIGHT + base + rank, weight, valid)
+            if CAPTURE:
+                tl.store(RESPONSE + base + rank, r, valid)
+
+
+@triton.jit(do_not_specialize=['N'], do_not_specialize_on_alignment=['N'])
+def filter_constants(EPSILON, SHARPNESS, Y0, DEN, N, BLOCK: tl.constexpr):
+    """Per-kernel filter endpoints with exactly _weighted_response's operations."""
+    k = tl.program_id(0)*BLOCK+tl.arange(0, BLOCK)
+    valid = k < N
+    ep = tl.load(EPSILON+k, valid, 0.)
+    sh = tl.load(SHARPNESS+k, valid, 1.)
+    y0 = libdevice.div_rn(1.,1.+libdevice.exp(sh*ep))
+    y1 = libdevice.div_rn(1.,1.+libdevice.exp(-sh*(1.-ep)))
+    tl.store(Y0+k, y0, valid)
+    tl.store(DEN+k, y1-y0+1e-8, valid)
+
+
+@triton.jit(do_not_specialize=['N'], do_not_specialize_on_alignment=['N'])
+def footprint_select(ACTIVE, FACE_IDS, BARY, CSR_OFFSETS, CSR_KERNELS, HEAT, METRIC,
+                     EPSILON, SHARPNESS, Y0, DEN, STATE_ENTRY, STATE_WEIGHT, N,
+                     WIDTH: tl.constexpr, INNER: tl.constexpr, S: tl.constexpr,
+                     SIGMA: tl.constexpr, DIST_EPS: tl.constexpr):
+    """Fused footprint emission and exact top-INNER selection for one visible pixel.
+
+    Evaluates the pixel's face support row in chunks of WIDTH-S records and keeps
+    the running top-INNER in registers with the same (weight bits, inverse entry)
+    uint64 key as merge. Keys are unique per pixel, so topk(A u B) equals
+    topk(topk(A) u B): selected entries/weights are bit-identical to
+    footprint_tile_emit + merge, without writing or re-reading per-record buffers.
+    A chunk whose best key cannot enter the current top-INNER skips the sort.
+    """
+    i = tl.program_id(0)
+    p = tl.load(ACTIVE+i)
+    face = tl.load(FACE_IDS+p)
+    start = tl.load(CSR_OFFSETS+face)
+    end = tl.load(CSR_OFFSETS+face+1)
+    lane = tl.arange(0, WIDTH)
+    kept = lane < S
+    sentinel = (0xffffffff-tl.full((WIDTH,), 2147483647, tl.int32).to(tl.uint32)).to(tl.uint64)
+    state = sentinel
+    threshold = tl.sum(tl.where(lane == 0, sentinel, 0), 0)
+    b0 = tl.load(BARY+p*3)
+    b1 = tl.load(BARY+p*3+1)
+    b2 = tl.load(BARY+p*3+2)
+    for offset in range(0, end-start, WIDTH-S):
+        entry = start+offset+lane-S
+        valid = (lane >= S) & (entry < end)
+        kernel = tl.load(CSR_KERNELS+entry, valid, 0)
+        h = (tl.load(HEAT+entry*3, valid, 0.)*b0+
+             tl.load(HEAT+entry*3+1, valid, 0.)*b1+
+             tl.load(HEAT+entry*3+2, valid, 0.)*b2)
+        g0 = tl.load(METRIC+entry*6, valid, 0.)
+        g1 = tl.load(METRIC+entry*6+1, valid, 0.)
+        g2 = tl.load(METRIC+entry*6+2, valid, 0.)
+        g3 = tl.load(METRIC+entry*6+3, valid, 0.)
+        g4 = tl.load(METRIC+entry*6+4, valid, 0.)
+        g5 = tl.load(METRIC+entry*6+5, valid, 0.)
+        d = tl.maximum(g0*b0*b0+g1*b1*b1+g2*b2*b2+2*(g3*b0*b1+g4*b0*b2+g5*b1*b2), 0.)
+        r = h*tl.exp(-(d+DIST_EPS)/(2*SIGMA*SIGMA))
+        ep = tl.load(EPSILON+kernel, valid, 0.)
+        sh = tl.load(SHARPNESS+kernel, valid, 1.)
+        y = libdevice.div_rn(1.,1.+libdevice.exp(-sh*(r-ep)))
+        y0 = tl.load(Y0+kernel, valid, 0.)
+        den = tl.load(DEN+kernel, valid, 1.)
+        weight = tl.minimum(tl.maximum(libdevice.div_rn(y-y0, den), 0.), 1.)
+        key = (weight.to(tl.uint32, bitcast=True).to(tl.uint64) << 32) | (
+               0xffffffff-entry.to(tl.uint32)).to(tl.uint64)
+        key = tl.where(valid, key, 0)
+        if tl.sum((key > threshold).to(tl.int32), 0) > 0:
+            ordered = tl.sort(tl.where(kept, state, key), descending=True)
+            state = tl.where(lane < INNER, ordered, sentinel)
+            threshold = tl.sum(tl.where(lane == INNER-1, ordered, 0), 0)
+    picked_entry = (0xffffffff-(state & 0xffffffff).to(tl.uint32)).to(tl.int32)
+    picked_weight = (state >> 32).to(tl.uint32).to(tl.float32, bitcast=True)
+    tl.store(STATE_ENTRY+p*S+lane, picked_entry, kept)
+    tl.store(STATE_WEIGHT+p*S+lane, picked_weight, kept)
+
+
+def footprint_select_width(maximum):
+    """Chunk width: one sort for short rows, 96-record chunks for long rows."""
+    return max(64, min(128, triton.next_power_of_2(maximum+32)))
+
+
 @triton.jit(do_not_specialize=['search_steps'])
 def spectral_tile_emit(TILE_PIXELS, FACE_IDS, PIXEL_OFFSETS, BARY, CANDIDATE_IDS,
                        CSR_OFFSETS, CSR_KERNELS, HEAT, METRIC, EPSILON, SHARPNESS,
@@ -269,19 +374,59 @@ def spectral_tile_emit(TILE_PIXELS, FACE_IDS, PIXEL_OFFSETS, BARY, CANDIDATE_IDS
 
 
 def hybrid_forward(heat, metric, colors, base, epsilon, sharpness, work, inner, sigma, distance_eps):
+    """Emit pixel contributions, keep each pixel's top-`inner` and reconstruct colours.
+
+    Returns (rgb [P, C], selected entries [P, 32], selected weights [P, 32]) and
+    stores the selection (and, when captured, per-record buffers) on `work`.
+    """
     from contextlib import nullcontext
     from hktex_splatting.triton import splat_contributions as gpu, splat_reconstruction as runtime_counts
     g, support = work.surface, work.support
     p, fragments = len(g.pixels), support.fragments
+    # Selection/weights are channel independent; only reconstruction sees C.
+    # colors [N, C], base [1, C]: C=3 is RGB, C=3+K appends raw material channels.
+    channels = colors.shape[1]
+    if colors.ndim != 2 or channels < 3 or base.numel() != channels:
+        raise ValueError('Expected kernel colours [N, C>=3] and a [1, C] mean colour')
     def stage(name):
         return torch.profiler.record_function('splat::hybrid_'+name) if getattr(work, 'profile', False) else nullcontext()
+    capture = getattr(work, 'capture_response', True)
+    if work.direct_footprint and not capture and p and fragments:
+        # Training/inference path: no per-record buffers are requested, so emit
+        # and select in one pass. Bit-identical to the emit+merge path below.
+        with stage('fused_footprint_select'):
+            se = torch.full((p, 32), 2147483647, device=heat.device, dtype=torch.int32)
+            sw = heat.new_zeros((p, 32))
+            n = len(epsilon)
+            y0, den = heat.new_empty(n), heat.new_empty(n)
+            if n:
+                filter_constants[(triton.cdiv(n, 256),)](epsilon, sharpness, y0, den, n, 256,
+                    num_warps=4, enable_fp_fusion=False)
+            width = footprint_select_width(support.maximum)
+            footprint_select[(p,)](g.active_ordinals, g.face_ids, g.bary, support.offsets,
+                support.kernels, heat, metric, epsilon, sharpness, y0, den, se, sw, p,
+                width, inner, 32, sigma, distance_eps,
+                num_warps=2, enable_fp_fusion=False)
+            rgb = heat.new_empty((p, channels))
+            runtime_counts.reconstruct[(p,)](se, sw, support.kernels, colors, base,
+                g.face_ids, rgb, p, len(support.kernels), 32, channels, 3,
+                num_warps=4, enable_fp_fusion=False)
+        work.selected_entries, work.selected_weights = se, sw
+        work.record_entries, work.responses = None, None
+        return rgb, se, sw
     with stage('pixel_emission'):
         re = torch.full((fragments,), -1, device=heat.device, dtype=torch.int32)
         rw = heat.new_zeros(fragments)
-        capture = getattr(work, 'capture_response', True)
         response = heat.new_zeros(fragments) if capture else rw
         candidates = getattr(work, 'pixel_candidates', None)
-        if work.direct_spectral and p:
+        if work.direct_footprint and fragments:
+            area = g.tile_size**2
+            footprint_tile_emit[(g.tile_count, area)](
+                g.tile_pixels, g.face_ids, work.pixel_offsets, g.bary,
+                support.offsets, support.kernels, heat, metric, epsilon, sharpness,
+                re, rw, response, area, 128, sigma, distance_eps, capture,
+                num_warps=4, enable_fp_fusion=False)
+        elif work.direct_spectral and p:
             k = candidates.shape[1]
             area = g.tile_size**2
             spectral_tile_emit[(g.tile_count, area)](
@@ -310,24 +455,24 @@ def hybrid_forward(heat, metric, colors, base, epsilon, sharpness, work, inner, 
         # Avoid allocating/writing/reading an int64 permutation per record.
         identity = work.pixel_offsets
         active = g.active_ordinals
-        if p and support.maximum<=512:
+        # With 32 carry lanes, rows above 480 already need width 1024.
+        # Share the chunked specialization across the 512-record boundary.
+        if p and support.maximum <= 480:
             gpu.merge[(p,)](work.pixel_offsets, identity, re, rw, active, se, sw, p,
                 triton.next_power_of_2(support.maximum+32), inner, 32,
                 IDENTITY_INDEX=True, num_warps=4, enable_fp_fusion=False)
         elif p:
             # Exact segmented top-k identity: topk(A union B) equals
             # topk(topk(A) union B), with the same global entry-ID tie key.
-            # Process only overflowing pixels after the first bounded chunk.
-            counts=support.counts[g.face_ids]
+            # Skip exhausted pixels on device without synchronizing a host count.
             for start in range(0,support.maximum,512):
-                current=active if start==0 else torch.where(counts>start)[0].int()
-                if len(current):
-                    gpu.merge[(len(current),)](work.pixel_offsets,identity,re,rw,current,se,sw,p,
-                        1024,inner,32,start,512,IDENTITY_INDEX=True,num_warps=4,enable_fp_fusion=False)
-        rgb = heat.new_empty((p, 3))
+                gpu.merge[(p,)](work.pixel_offsets,identity,re,rw,active,se,sw,p,
+                    1024,inner,32,start,512,IDENTITY_INDEX=True,num_warps=4,enable_fp_fusion=False)
+        rgb = heat.new_empty((p, channels))
         if p:
             runtime_counts.reconstruct[(p,)](se, sw, support.kernels, colors, base,
-                g.face_ids, rgb, p, len(support.kernels), 32, num_warps=4, enable_fp_fusion=False)
+                g.face_ids, rgb, p, len(support.kernels), 32, channels, 3,
+                num_warps=4, enable_fp_fusion=False)
     work.selected_entries, work.selected_weights = se, sw
     work.record_entries, work.responses = re, response if capture else None
     if capture:work.record_weights=rw

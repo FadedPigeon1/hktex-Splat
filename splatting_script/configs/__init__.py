@@ -1,4 +1,5 @@
 """Package the recorded training recipe and original source declarations.
 
 Training/benchmark configuration resources; no numerical implementation.
-Main API: converse_training.yaml, authors_source.json."""
+Main API: per-asset <asset>_training.yaml recipes (one per train_surface --asset),
+the converse_boundary_stop.yaml preset overlay and authors_source.json."""

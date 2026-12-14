@@ -234,7 +234,7 @@ rewritten solely because of size. Their shared dependencies must not be discarde
 | `splatting_script/benchmarks/pipeline_report.py` | keep | 16 | Build failure-aware timing, memory, quality and scaling reports from saved runs. |
 | `splatting_script/benchmarks/pipeline_profile.py` | simplify | 33 | Remove observer mapping for deleted inactive kernel; keep active instrumentation. |
 | `splatting_script/benchmarks/legacy/__init__.py` | keep | 0 | Optional historical diagnostics, excluded from normal rendering and training. |
-| `splatting_script/benchmarks/legacy/geodesic_capture.py` | keep | 9 | Capture failed geodesic inputs without changing the original tracer's results. |
+| `splatting_script/experiments/geodesic_capture.py` | keep | 9 | Capture failed geodesic inputs without changing the original tracer's results. |
 
 ### Remaining review recommendations
 

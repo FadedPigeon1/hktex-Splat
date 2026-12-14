@@ -95,6 +95,7 @@ class CudaMeshRaster:
 
     @staticmethod
     def decode(rast, height, width, *, include_depth=True):
+        """Top-down face IDs (-1 empty), barycentrics and optional depth from an nvdiffrast raster."""
         # nvdiffrast stores bottom-up image rows; existing camera images are top-down.
         rast = rast[0].flip(0)
         ids = rast[:, :, 3].long() - 1
@@ -114,6 +115,7 @@ class CudaMeshRaster:
         return self.decode(raster, height, width, include_depth=include_depth)
 
     def rasterize(self, clip, height, width):
+        """Rasterize clip-space vertices with nvdiffrast; return the raw [1, H, W, 4] buffer."""
         raster, _ = self.dr.rasterize(self.context, clip[None].contiguous(), self.faces,
                                       resolution=[height, width], grad_db=False)
         return raster
@@ -124,6 +126,7 @@ class HksCudaMeshRaster(CudaMeshRaster):
 
     @staticmethod
     def project(vertices, camera, near):
+        """Triton version of clip_positions."""
         import triton
         from hktex_splatting.triton.camera_raster import project_vertices
 
@@ -139,6 +142,7 @@ class HksCudaMeshRaster(CudaMeshRaster):
 
     @staticmethod
     def decode(raster, height, width, *, include_depth=True):
+        """Triton version of CudaMeshRaster.decode."""
         import triton
         from hktex_splatting.triton.camera_raster import decode_pixels
 
@@ -150,6 +154,7 @@ class HksCudaMeshRaster(CudaMeshRaster):
         return ids, bary, depth
 
     def validate_io(self, vertices, camera, clip, raster):
+        """Require the fused projection and decode to match the Torch reference exactly."""
         torch.testing.assert_close(self.project(vertices, camera, .01), clip, atol=0, rtol=0)
         shape = camera['height'], camera['width']
         reference = super().decode(raster, *shape)

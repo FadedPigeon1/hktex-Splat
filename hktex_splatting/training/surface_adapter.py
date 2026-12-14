@@ -149,25 +149,29 @@ class ContributionGroups:
     after mutation, a new batch, or a density change.
     """
     def clear(self):
+        """Forget the cached groups and their keyed inputs."""
         self.key, self.value = None, None
         self.inputs = None
 
     def __init__(self): self.clear()
 
     def groups(self, indices, weights, source_count):
+        """Valid contribution groups, cached by tensor identity, version and source count."""
         key = (id(indices), indices._version, id(weights), weights._version, source_count)
         if key != self.key:
             self.value = list(valid_contribution_groups(indices, weights, source_count, compact_widths=True))
             self.key = key
+            # Keep the keyed tensors alive so their id() cannot be reused.
             self.inputs = (indices, weights)
         return self.value
 
 
 def surface_forward(trainer, data, *, trace=False, coefficient_backend='triton', splat_backend='triton', reference_adapter=False,
-                    diagnostic_full_trace=False, validation_candidates=None):
+                    diagnostic_full_trace=False, validation_candidates=None, full_reference=False):
     """Run live source/corner/tile evaluation on camera pixels or original surface samples."""
     import torch
     from hktex_splatting.rendering.reference_mesh import shade_batch
+    from hktex_splatting.training.material_channels import split_material
     from hktex_splatting.modules.spectral_heat_field import LiveHeatField
     from hktex_splatting.rendering.heat_kernel_splatting import DirectTileRenderer, TileSurface
     options = trainer.surface_options
@@ -194,9 +198,9 @@ def surface_forward(trainer, data, *, trace=False, coefficient_backend='triton',
             inverse = None
             if '_camera_key' in data and not diagnostic_full_trace and not device_camera:
                 renderer_key = (data['_camera_key'],id(trainer.model),id(trainer.mesh),id(trainer.eigalbo_interp),
-                    coefficient_backend,splat_backend,options.get('selector_merge','reference'),
+                    coefficient_backend,splat_backend,
                     options['support_cap'],options['max_contributions'],options['max_buffer_mib'],
-                    options.get('density_policy','original'),options.get('corner_evaluation','serial'),options.get('association_cache','none'),options.get('support_domain','graph'),id(profiler))
+                    options.get('corner_evaluation','serial'),options.get('support_domain','footprint'),options.get('footprint_tau'),options.get('footprint_weight_floor'),options.get('footprint_rank_prune',False),id(profiler))
                 cache = getattr(trainer,'_camera_renderers',None)
                 if cache is None: trainer._camera_renderers = cache = OrderedDict()
                 cached_renderer = cache.get(renderer_key)
@@ -218,13 +222,14 @@ def surface_forward(trainer, data, *, trace=False, coefficient_backend='triton',
                 data['bary'].detach().cpu().numpy(), grouped=optimized)
         if not direct and not camera: ids, bary = grid
         field = LiveHeatField(trainer, coefficient_backend=coefficient_backend,
-                              support_selector='fused', profile=profiler or False)
+                              profile=profiler or False)
         if not reference_adapter and validation_candidates is None:
             field.prepared_source_geometry = trainer.__dict__.pop('_hks_prepared_source_geometry', None)
         field.validation_candidates=validation_candidates
         field.coefficient_layout=options.get('corner_evaluation','serial') if not reference_adapter else 'serial'
-        trainer.surface_optimization=dict(association=('native_spectral_pixel_union' if options.get('support_domain','graph')=='spectral' else 'kernel_seeded_edge_graph'),
-            support_hops=field.kernel_surface_support.hops,approximate=options.get('support_domain','graph')!='spectral',
+        domain=field.kernel_surface_support.domain
+        trainer.surface_optimization=dict(association={'spectral':'native_spectral_pixel_union','footprint':'kernel_footprint_splat'}[domain],
+            footprint_tau=field.kernel_surface_support.footprint_tau,approximate=domain!='spectral',
             support_rebuild='every_forward',fixed_connectivity_reused=True)
         if cached_renderer is not None:
             surface = cached_renderer.surface
@@ -242,25 +247,33 @@ def surface_forward(trainer, data, *, trace=False, coefficient_backend='triton',
             renderer = DirectTileRenderer(field, surface, selection='hybrid', splat_backend=splat_backend,
                 support_cap=options['support_cap'], max_contributions=options['max_contributions'],
                 max_bin_bytes=options['max_buffer_mib']*1024**2, profile=profiler or False)
-            if camera:
-                visible=len(renderer.hybrid_support.visible)
-                trainer.camera_workload=dict(visible_pixels=len(surface.pixels),visible_triangles=visible,
-                    pixels_per_triangle=len(surface.pixels)/max(1,visible),screen_tiles=surface.tile_count,
-                    scope='Most recent HKS camera frame; not a whole-run average')
             if renderer_key is not None:
                 cache = trainer._camera_renderers
                 while len(cache) >= 4: cache.popitem(last=False)
                 cache[renderer_key] = renderer
                 trainer.camera_geometry_builds = getattr(trainer,'camera_geometry_builds',0)+1
-    result = renderer(trace=trace and (not optimized or diagnostic_full_trace),
-                      contributions=trace and optimized and not diagnostic_full_trace)
-    if camera:trainer.camera_selector_stats=renderer.last_support_stats
+    if full_reference:
+        # Bounded all-kernel oracle (no KNN, no footprint): validation only.
+        result = renderer(trace=trace, full_reference=True)
+    else:
+        result = renderer(trace=trace and (not optimized or diagnostic_full_trace),
+                          contributions=trace and optimized and not diagnostic_full_trace)
+    # The all-kernel oracle has no support selection; keep the last real stats.
+    if camera and not full_reference:
+        trainer.camera_selector_stats = renderer.last_support_stats
+        visible = renderer.last_support_stats.get('visible_faces')
+        if visible is None:
+            visible = len(torch.unique(surface.face_ids))
+        trainer.camera_workload = dict(visible_pixels=len(surface.pixels), visible_triangles=visible,
+            pixels_per_triangle=len(surface.pixels)/max(1,visible), screen_tiles=surface.tile_count,
+            scope='Most recent HKS camera frame; not a whole-run average')
     inverse_device = None if inverse is None else torch.as_tensor(inverse, device=surface.embedding.device)
     def restore(value):
         return value if inverse_device is None else value[inverse_device]
     if not trace:
-        flat = result.reshape(-1, 3)
+        flat = result.reshape(-1, result.shape[-1])
         rgb = flat[surface.pixels] if camera else restore(flat[:len(data['face_id'])])
+        rgb = split_material(rgb, data, trainer.model)
         with stage('material_lighting'):
             return shade_batch(rgb, data, options.get('lighting'),
                                backend='torch' if coefficient_backend == 'eager' else None)
@@ -270,8 +283,9 @@ def surface_forward(trainer, data, *, trace=False, coefficient_backend='triton',
         if diagnostic_full_trace:
             for key in ('outer','response','filtered_response','selected_entries','query_embedding'):
                 if key in tape:tape[key]=restore(tape[key])
-    flat = image.reshape(-1, 3)
+    flat = image.reshape(-1, image.shape[-1])
     rgb = flat[surface.pixels] if camera else restore(flat[:len(data['face_id'])])
+    rgb = split_material(rgb, data, trainer.model)
     with stage('material_lighting'):
         return shade_batch(rgb, data, options.get('lighting'),
                            backend='torch' if coefficient_backend == 'eager' else None), tape
