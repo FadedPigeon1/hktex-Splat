@@ -2,8 +2,8 @@
 
 Preview is standard-library only. Explicit execution uses fresh CUDA workers,
 the inherited original optimisation loop, density controllers and optimizers.
-Surface samples or rasterized camera pixels supervise both methods. Artifacts
-are retained for verification.
+Rasterized camera pixels supervise both methods. Artifacts are retained for
+verification.
 """
 import argparse
 from contextlib import ExitStack
@@ -22,23 +22,21 @@ import traceback
 from hktex_splatting.utils.experiment_io import ROOT, CAMERAS, configure_cache, gpu_guard
 
 
+# The measured fast configuration: tau=1e-2, no weight floor, shared corner heats.
 _PRESETS = {
-    'compare-128': dict(
+    'splat-128': dict(
         backend='both', resolution=128, kernels=5000, iterations=5000, seed=0,
         config_overlay=ROOT/'splatting_script/configs/converse_boundary_stop.yaml',
-        supervision='camera', raster_backend='nvdiffrast', target_sampling='gpu',
-        hks_raster_io='fused',
-        visibility='fresh', shared_initial_model=True, surface_adapter='direct',
-        support_domain='spectral', corner_evaluation='parallel',
+        shared_initial_model=True,
+        footprint_tau=1e-2, footprint_weight_floor=0.,
         max_buffer_mib=2048, max_contributions=67108864,
         lighting='ggx', material_roughness=.112565, allow_native_approximation=True,
         no_training_plots=True, verify_samples=1024),
 }
-# True kernel-driven splatting: identical recipe, footprint support instead of
-# per-pixel spectral KNN. Each kernel decides its own triangle footprint. This is
-# the measured fast configuration (tau=1e-2, no weight floor, shared corner heats).
-_PRESETS['splat-128'] = dict(_PRESETS['compare-128'], support_domain='footprint', footprint_tau=1e-2,
-                             footprint_weight_floor=0., corner_evaluation='shared')
+
+
+# The one retained camera pipeline, recorded in every workflow, manifest and result.
+_CAMERA_PATH = dict(supervision='camera', raster_backend='nvdiffrast', target_sampling='gpu', visibility='fresh')
 
 
 def _preset_defaults(name, asset):
@@ -82,17 +80,18 @@ def geodesic_log_counts(path):
 
 
 def support_controls(args):
-    """HKS support/approximation controls, recorded alike in the workflow, run controls and results."""
-    return dict(corner_evaluation=args.corner_evaluation, support_domain=args.support_domain,
+    """HKS support/approximation controls, recorded alike in the workflow, run controls and results.
+
+    The constants describe the only retained policy; older receipts recorded other values."""
+    return dict(corner_evaluation='shared', support_domain='footprint',
                 footprint_tau=args.footprint_tau, footprint_rgb_tol=args.footprint_rgb_tol,
-                footprint_weight_floor=args.footprint_weight_floor, footprint_rank_prune=args.footprint_rank_prune == 'on',
+                footprint_weight_floor=args.footprint_weight_floor, footprint_rank_prune=False,
                 allow_native_approximation=args.allow_native_approximation,
                 max_initial_psnr_drop_db=args.max_initial_psnr_drop_db)
 
 
 def initialization_policy(args):
-    if not args.shared_initial_model: return 'independent-replay'
-    return 'shared-camera-initial-model' if args.supervision == 'camera' else 'shared-kernel-placement'
+    return 'shared-camera-initial-model' if args.shared_initial_model else 'independent-replay'
 
 
 def lighting_settings(args):
@@ -997,15 +996,10 @@ def plan(args):
     for flag in ('iterations', 'kernels', 'seed'):
         if getattr(args, flag) is not None: common += ['--'+flag, str(getattr(args, flag))]
     common += ['--kernel-budget', args.kernel_budget]
-    common += ['--supervision', args.supervision, '--resolution', str(args.resolution),
-               '--visibility',args.visibility,'--visibility-cache-mib',str(args.visibility_cache_mib),
-               '--target-sampling', args.target_sampling, '--max-target-texture-mib', str(args.max_target_texture_mib),
-               '--raster-backend',args.raster_backend,'--raster-near',str(args.raster_near),
-               '--hks-raster-io', args.hks_raster_io, '--corner-evaluation', args.corner_evaluation]
-    common += ['--support-domain', args.support_domain,
-               '--footprint-tau', str(args.footprint_tau), '--footprint-rgb-tol', str(args.footprint_rgb_tol),
-               '--footprint-weight-floor', str(args.footprint_weight_floor),
-               '--footprint-rank-prune', args.footprint_rank_prune]
+    common += ['--resolution', str(args.resolution),
+               '--max-target-texture-mib', str(args.max_target_texture_mib), '--raster-near', str(args.raster_near)]
+    common += ['--footprint-tau', str(args.footprint_tau), '--footprint-rgb-tol', str(args.footprint_rgb_tol),
+               '--footprint-weight-floor', str(args.footprint_weight_floor)]
     common += ['--lighting', args.lighting, '--light-direction', *map(str, args.light_direction),
                '--lighting-backend', args.lighting_backend,
                '--light-ambient', str(args.light_ambient), '--light-intensity', str(args.light_intensity),
@@ -1015,8 +1009,7 @@ def plan(args):
     if args.trace_diagnostics: common.append('--trace-diagnostics')
     if args.shared_initial_model: common.append('--shared-initial-model')
     if args.no_training_plots: common.append('--no-training-plots')
-    common += ['--surface-adapter', args.surface_adapter, '--profile-start', str(args.profile_start),
-               '--profile-steps', str(args.profile_steps)]
+    common += ['--profile-start', str(args.profile_start), '--profile-steps', str(args.profile_steps)]
     jobs = []
     for verification in (True, False):
         if args.verify_only and not verification: break
@@ -1036,21 +1029,19 @@ def plan(args):
         jobs=jobs, initial_snapshot=str(initial),
         config_inputs=[str(args.config.resolve())]+([str(args.config_overlay.resolve())] if args.config_overlay else []),
         initialization_policy=initialization_policy(args),
-        raster_backend=args.raster_backend, raster_near=args.raster_near, **support_controls(args),
-        visibility=args.visibility, visibility_cache_mib=args.visibility_cache_mib,
-        target_sampling=args.target_sampling, max_target_texture_mib=args.max_target_texture_mib,
-        supervision=args.supervision, resolution=args.resolution,
+        **_CAMERA_PATH, raster_near=args.raster_near, **support_controls(args),
+        visibility_cache_mib=64, max_target_texture_mib=args.max_target_texture_mib, resolution=args.resolution,
         cameras_file=str(args.cameras_file.resolve()) if args.cameras_file else None,
         lighting=lighting_settings(args), kernel_budget=args.kernel_budget,
-        evaluation_views=(['image test split'] if args.image_dataset else ['lit test split (training presets)'] if args.lit_datasets else list(HELDOUT_VIEWS)) if args.supervision == 'camera' else [],
+        evaluation_views=(['image test split'] if args.image_dataset else ['lit test split (training presets)'] if args.lit_datasets else list(HELDOUT_VIEWS)),
         image_dataset=str(args.image_dataset.resolve()) if args.image_dataset else None,
         compiled_cache_policy='per_backend_toolchain_artifacts_v1',
         training_progress=False, trajectory_logging='buffered_jsonl_v1',
-        surface_adapter=args.surface_adapter, profile_steps=args.profile_steps,
+        surface_adapter='direct', profile_steps=args.profile_steps,
         cache_surface_sampling=False, training_plots=not args.no_training_plots,
         gate_reuse=not args.no_gate_reuse,
-        protocol=('Rasterized camera pixels for both; visibility policy '+args.visibility+'; real screen tiles; no importance pool. ' if args.supervision == 'camera' else 'Original UV surface samples for both; HKS work tiles are not camera pixels. ')
-                 +'Inherited original optimisation loop; native density/optimizers stay original. Requested HKS policies are recorded explicitly. '
+        protocol='Rasterized camera pixels for both; visibility policy fresh; real screen tiles; no importance pool. '
+                 'Inherited original optimisation loop; native density/optimizers stay original. Requested HKS policies are recorded explicitly. '
                  'Adaptive sampling and density decisions may diverge after learning diverges. '
                  'No speedup claim is inferred from these experimental full-training records.')
     if getattr(args, 'preset', None):
@@ -1126,11 +1117,11 @@ def worker(args):
         import hktex
         from hktex.utils import load_config, seed_everything
         from hktex.trainers.base import BaseTrainer
-        from hktex_splatting.training.uv_training import (
+        from hktex_splatting.training.trainers import (
             RecordedUvTrainer, HksUvTrainer, VerificationComplete, tree_hash,
             sampler_state, cpu_tree, native_forward,
         )
-        from hktex_splatting.training.surface_adapter import surface_forward
+        from hktex_splatting.training.hks_forward import surface_forward
         from hktex_splatting.utils.rng import capture_rng, preserve_rng
         from hktex_splatting.utils.experiment_io import HELDOUT_VIEWS
         from omegaconf import OmegaConf
@@ -1167,7 +1158,7 @@ def worker(args):
         if cfg.data_type != 'data.uv-texture-sampler' or cfg.trainer_type != 'trainers.uv-texture' or not cfg.trainer.use_knn_implementation:
             raise ValueError('This adapter supports the original KNN UV surface-training recipe only')
         if cfg.data.num_workers != 0:
-            raise ValueError('Verifiable sampler feedback/checkpoints require data.num_workers=0')
+            raise ValueError('Camera supervision requires data.num_workers=0; do not fork CUDA datasets')
         if not cfg.trainer.eigen_albo.use_precomputed or not cfg.trainer.eigen_albo.error_if_not_precomputed:
             raise ValueError('Prepare the spectral archive first; this training command never regenerates it')
         mesh_path = Path(cfg.data.mesh_path).resolve()
@@ -1175,42 +1166,37 @@ def worker(args):
                         '_'+cfg.trainer.eigen_albo.get('precomputed_name', 'eigen_albo')+'_'+cfg.trainer.eigen_albo.local_frames+'.pt')
         if not mesh_path.is_file() or not spectral.is_file(): raise FileNotFoundError('Mesh or precomputed spectral archive is missing')
         startup_phase('imports_cuda_config')
-        if args.supervision == 'camera': cfg.data.use_importance_sampling = False
-        if args.supervision=='camera' and args.target_sampling=='gpu' and cfg.data.num_workers!=0:
-            raise ValueError('GPU camera supervision requires data.num_workers=0; do not fork CUDA datasets')
+        cfg.data.use_importance_sampling = False
         seed_everything(cfg.seed)
         data = hktex.find(cfg.data_type)(cfg.data)
         data.prepare_data(); data.setup('fit')
         startup_phase('seed_and_mesh_data_setup')
-        if args.supervision == 'camera':
-            from hktex_splatting.training.camera_supervision import CameraSupervision
-            original = data.train_dataset
-            fused_raster_io = args.backend == 'hybrid' and args.hks_raster_io == 'fused'
-            train_images = evaluation_images = None
-            if args.image_dataset or args.lit_datasets:  # mutually exclusive (checked in main)
-                from hktex_splatting.training.image_targets import ImageViews, LitViews, mesh_normalisation
-                mesh_file = Path(cfg.data.mesh_path)
-                mesh_file = mesh_file if mesh_file.is_absolute() else ROOT/mesh_file
-                normalisation = mesh_normalisation(mesh_file)
-            if args.image_dataset:
-                train_images = ImageViews(args.image_dataset, 'train', args.resolution, mesh_file, normalisation=normalisation)
-                evaluation_images = ImageViews(args.image_dataset, 'test', args.resolution, mesh_file, normalisation=normalisation)
-            if args.lit_datasets:
-                learn = args.learn_lighting == 'on'
-                geometry = args.learn_light_geometry == 'on' or args.material == 'principled'
-                train_images = LitViews(args.lit_datasets, 'train', args.resolution, mesh_file, normalisation=normalisation,
-                                        basis=learn, learned_light_geometry=geometry)
-                evaluation_images = LitViews(args.lit_datasets, 'test', args.resolution, mesh_file, normalisation=normalisation,
-                                             basis=learn, learned_light_geometry=geometry)
-            data.train_dataset = CameraSupervision(original, args.resolution, target_backend=args.target_sampling, image_views=train_images,
-                raster_backend=args.raster_backend,raster_near=args.raster_near, lighting=lighting_settings(args), camera_path=args.cameras_file,
-                visibility=args.visibility, visibility_cache_bytes=args.visibility_cache_mib*1024**2,
-                max_texture_bytes=args.max_target_texture_mib*1024**2, fused_raster_io=fused_raster_io)
-            data._camera_evaluation_dataset = CameraSupervision(original, args.resolution, views=HELDOUT_VIEWS, image_views=evaluation_images,
-                target_backend=args.target_sampling, target_sampler=data.train_dataset.target_sampler,
-                raster_backend=args.raster_backend,raster_near=args.raster_near, lighting=lighting_settings(args), camera_path=args.cameras_file,
-                visibility=args.visibility, visibility_cache_bytes=args.visibility_cache_mib*1024**2,
-                fused_raster_io=fused_raster_io)
+        from hktex_splatting.training.camera_supervision import CameraSupervision
+        original = data.train_dataset
+        fused_raster_io = args.backend == 'hybrid'  # native keeps the reference raster I/O
+        train_images = evaluation_images = None
+        if args.image_dataset or args.lit_datasets:  # mutually exclusive (checked in main)
+            from hktex_splatting.training.image_targets import ImageViews, LitViews, mesh_normalisation
+            mesh_file = Path(cfg.data.mesh_path)
+            mesh_file = mesh_file if mesh_file.is_absolute() else ROOT/mesh_file
+            normalisation = mesh_normalisation(mesh_file)
+        if args.image_dataset:
+            train_images = ImageViews(args.image_dataset, 'train', args.resolution, mesh_file, normalisation=normalisation)
+            evaluation_images = ImageViews(args.image_dataset, 'test', args.resolution, mesh_file, normalisation=normalisation)
+        if args.lit_datasets:
+            learn = args.learn_lighting == 'on'
+            geometry = args.learn_light_geometry == 'on' or args.material == 'principled'
+            train_images = LitViews(args.lit_datasets, 'train', args.resolution, mesh_file, normalisation=normalisation,
+                                    basis=learn, learned_light_geometry=geometry)
+            evaluation_images = LitViews(args.lit_datasets, 'test', args.resolution, mesh_file, normalisation=normalisation,
+                                         basis=learn, learned_light_geometry=geometry)
+        data.train_dataset = CameraSupervision(original, args.resolution, image_views=train_images,
+            raster_near=args.raster_near, lighting=lighting_settings(args), camera_path=args.cameras_file,
+            max_texture_bytes=args.max_target_texture_mib*1024**2, fused_raster_io=fused_raster_io)
+        data._camera_evaluation_dataset = CameraSupervision(original, args.resolution, views=HELDOUT_VIEWS, image_views=evaluation_images,
+            target_sampler=data.train_dataset.target_sampler,
+            raster_near=args.raster_near, lighting=lighting_settings(args), camera_path=args.cameras_file,
+            fused_raster_io=fused_raster_io)
         startup_phase('sampler_cache_setup')
         cls = RecordedUvTrainer if args.backend == 'native' else HksUvTrainer
         assert cls.optimise is BaseTrainer.optimise
@@ -1218,10 +1204,9 @@ def worker(args):
         from hktex_splatting.training.trace_guard import install as install_trace_guard
         trace_guard = install_trace_guard(trainer)   # only with a finite tracer.max_iterations
         startup_phase('trainer_model_and_spectral_setup')
-        if args.supervision == 'camera':
-            if (not np.array_equal(trainer.mesh.faces.detach().cpu().numpy(), original.mesh.faces) or
-                    not np.allclose(trainer.mesh.verts.detach().cpu().numpy(), original.mesh.vertices, atol=1e-6, rtol=1e-5)):
-                raise ValueError('Raster target/model mesh alignment mismatch')
+        if (not np.array_equal(trainer.mesh.faces.detach().cpu().numpy(), original.mesh.faces) or
+                not np.allclose(trainer.mesh.verts.detach().cpu().numpy(), original.mesh.vertices, atol=1e-6, rtol=1e-5)):
+            raise ValueError('Raster target/model mesh alignment mismatch')
         fixed = (trainer.mesh.verts, trainer.mesh.faces, trainer.eigalbo_interp._eigen_vec_knn,
                  trainer.eigalbo_interp._iso_embeddings)
         fixed_versions = tuple(tensor._version for tensor in fixed)
@@ -1231,23 +1216,21 @@ def worker(args):
             lighting=lighting_settings(args),
             max_contributions=args.max_contributions, max_buffer_mib=args.max_buffer_mib,
             verify_samples=args.verify_samples, verify_only=args.verify_only, evaluation_seed=args.evaluation_seed,
-            shared_initial_model=args.shared_initial_model, surface_adapter=args.surface_adapter,
-            **support_controls(args), supervision=args.supervision,
+            shared_initial_model=args.shared_initial_model, **support_controls(args),
             reuse_gate=str(args.reuse_gate.resolve()) if args.reuse_gate else None,training_plots=not args.no_training_plots),
             expected_initial=args.initial_state)
         light_geometry = (attach_light_geometry(trainer, data, args)
                           if args.learn_light_geometry == 'on' or args.material == 'principled' else None)
         resolved = OmegaConf.to_container(cfg, resolve=True)
         write(directory/'resolved_config.json', resolved)
-        controls = dict(raster_backend=args.raster_backend, raster_near=args.raster_near, **support_controls(args),
-            visibility=args.visibility, visibility_cache_mib=args.visibility_cache_mib, target_sampling=args.target_sampling,
-            max_target_texture_mib=args.max_target_texture_mib, supervision=args.supervision, resolution=args.resolution,
+        controls = dict(**_CAMERA_PATH, raster_near=args.raster_near, **support_controls(args),
+            visibility_cache_mib=64, max_target_texture_mib=args.max_target_texture_mib, resolution=args.resolution,
             lighting=lighting_settings(args), lighting_target=lighting_target(args),
-            camera_definitions=data.train_dataset.cameras if args.supervision == 'camera' else None,
+            camera_definitions=data.train_dataset.cameras,
             cameras_file_sha256=sha256(args.cameras_file) if args.cameras_file else None,
-            training_views=list(data.train_dataset.views) if args.supervision == 'camera' else None,
-            evaluation_view='heldout_left' if args.supervision == 'camera' else None,
-            evaluation_views=list(data._camera_evaluation_dataset.views) if args.supervision == 'camera' else None,
+            training_views=list(data.train_dataset.views),
+            evaluation_view='heldout_left',
+            evaluation_views=list(data._camera_evaluation_dataset.views),
             image_dataset=(dict(data.train_dataset.image_views.describe(),
                 transforms_train_sha256=sha256(args.image_dataset/'transforms_train.json'),
                 transforms_test_sha256=sha256(args.image_dataset/'transforms_test.json'))
@@ -1260,7 +1243,7 @@ def worker(args):
             mesh_sha256=sha256(mesh_path), spectral_sha256=sha256(spectral), sources=before,
             surface_options=dict(support_cap=args.support_cap, max_contributions=args.max_contributions,
                 max_buffer_mib=args.max_buffer_mib, verify_samples=args.verify_samples,
-                trace_diagnostics=args.trace_diagnostics, surface_adapter=args.surface_adapter,
+                trace_diagnostics=args.trace_diagnostics, surface_adapter='direct',
                 profile_start=args.profile_start, profile_steps=args.profile_steps),
             cache_surface_sampling=False, training_plots=not args.no_training_plots,
             precision=dict(matmul=torch.get_float32_matmul_precision(), tf32=torch.backends.cuda.matmul.allow_tf32),
@@ -1291,10 +1274,9 @@ def worker(args):
         for name in ('torch', 'triton', 'numpy', 'numba', 'mitsuba', 'digeo', 'faiss-gpu-cuvs', 'omegaconf'):
             try: packages[name] = importlib.metadata.version(name)
             except importlib.metadata.PackageNotFoundError: packages[name] = 'not recorded under this package name'
-        if args.raster_backend=='nvdiffrast':
-            distribution=importlib.metadata.distribution('nvdiffrast')
-            packages['nvdiffrast']=distribution.version
-            packages['nvdiffrast_source']=json.loads(distribution.read_text('direct_url.json') or 'null')
+        distribution=importlib.metadata.distribution('nvdiffrast')
+        packages['nvdiffrast']=distribution.version
+        packages['nvdiffrast_source']=json.loads(distribution.read_text('direct_url.json') or 'null')
         import faiss
         packages['faiss_module'] = str(faiss.__version__)
         controls['software'] = packages
@@ -1312,7 +1294,7 @@ def worker(args):
             compiler_cache=dict(policy='per_backend_toolchain_artifacts_v1', workspace=str(cache),
                 paths={name:os.environ[name] for name in ('TORCHINDUCTOR_CACHE_DIR','TRITON_CACHE_DIR',
                     'TORCH_EXTENSIONS_DIR','NUMBA_CACHE_DIR','MPLCONFIGDIR','CUDA_CACHE_PATH','XDG_CACHE_HOME')}),
-            checkpoint_resume_supported=False, sample_layout='rasterized_camera_pixels' if args.supervision == 'camera' else 'surface_sample_tiles' if args.backend == 'hybrid' else 'original_surface_batch'))
+            checkpoint_resume_supported=False, sample_layout='rasterized_camera_pixels'))
         torch.cuda.synchronize()
         startup_phase('controls_provenance_and_final_gpu_wait')
         optimise_start = time.perf_counter()
@@ -1371,23 +1353,19 @@ def worker(args):
             **(dict(trace_guard=trace_guard.summary()) if trace_guard is not None else {}),
             stage_profile=profiler.summary() if profiler is not None else None,
             surface_optimization=getattr(trainer, 'surface_optimization', None),
-            supervision=args.supervision,
-            raster_backend=args.raster_backend, raster_near=args.raster_near, **support_controls(args),
-            device_visibility=args.raster_backend=='nvdiffrast' and args.backend=='hybrid',
-            batch_identity_scope='camera metadata only; no per-step pixel fingerprint' if args.raster_backend=='nvdiffrast' else 'sample face/bary/target tensor contents',
-            raster_validation=getattr(data.train_dataset.raster,'validation',None) if args.supervision=='camera' else None,
-            hks_raster_io=args.hks_raster_io if args.backend=='hybrid' and args.raster_backend=='nvdiffrast' else None,
-            visibility=args.visibility if args.supervision == 'camera' else None,
-            camera_geometry_builds=getattr(trainer,'camera_geometry_builds',0),
-            camera_geometry_hits=getattr(trainer,'camera_geometry_hits',0),
+            **_CAMERA_PATH, raster_near=args.raster_near, **support_controls(args),
+            device_visibility=args.backend=='hybrid',
+            batch_identity_scope='camera metadata only; no per-step pixel fingerprint',
+            raster_validation=getattr(data.train_dataset.raster,'validation',None),
+            hks_raster_io='fused' if args.backend=='hybrid' else None,
+            camera_geometry_builds=0, camera_geometry_hits=0,  # every frame is rasterized afresh
             camera_workload=getattr(trainer,'camera_workload',None),
             occupancy_stats=getattr(trainer,'occupancy_stats',None),
             camera_selector_stats=getattr(trainer,'camera_selector_stats',None),
-            target_sampling=args.target_sampling if args.supervision == 'camera' else None,
-            target_texture_validation=data.train_dataset.target_sampler.validation if args.supervision == 'camera' and data.train_dataset.target_sampler is not None else None,
-            target_texture_device_bytes=data.train_dataset.target_sampler.device_bytes if args.supervision == 'camera' and data.train_dataset.target_sampler is not None else 0,
+            target_texture_validation=data.train_dataset.target_sampler.validation,
+            target_texture_device_bytes=data.train_dataset.target_sampler.device_bytes,
             target_timing_scope='Host UV/target preparation and GPU enqueue; CUDA completion is covered by synchronized training/worker times',
-            camera_data_stats=dict(frames=data.train_dataset.frames, raster_seconds=data.train_dataset.raster_seconds, target_seconds=data.train_dataset.target_seconds, raster_calls=data.train_dataset.raster_calls, visibility_hits=data.train_dataset.visibility_hits, visibility_invalidations=data.train_dataset.visibility_invalidations, visibility_bytes=data.train_dataset.visibility_bytes) if args.supervision == 'camera' else None,
+            camera_data_stats=dict(frames=data.train_dataset.frames, raster_seconds=data.train_dataset.raster_seconds, target_seconds=data.train_dataset.target_seconds, raster_calls=data.train_dataset.raster_calls, visibility_hits=0, visibility_invalidations=0, visibility_bytes=0),
             sampling_probability_cache=False,
             startup_wall_seconds=startup_wall,
             loop_before_receipt_seconds=trainer.initial_receipt_started_at-optimise_start,
@@ -1396,7 +1374,7 @@ def worker(args):
             density_configuration=[],
             density_events=[event for dc in trainer.density_controllers for event in getattr(dc, 'events', [])],
             training_plots=not args.no_training_plots,
-            scope=('Camera rasterization (policy '+args.visibility+'), target lookup, image-space forward/backward, adaptive density and optimization. Complete worker includes setup/evaluation/saving; first frame and initial gates precede training interval. '+lighting_scope(args) if args.supervision == 'camera' else 'Inherited original surface training lifecycle plus receipt/validation/plot overhead; no camera-render timing claim.'))
+            scope='Camera rasterization (policy fresh), target lookup, image-space forward/backward, adaptive density and optimization. Complete worker includes setup/evaluation/saving; first frame and initial gates precede training interval. '+lighting_scope(args))
         if not verified_only:
             result['training_interval_seconds'] = training_interval
             result['loop_setup_and_initial_gates_seconds'] = trainer.training_start-optimise_start
@@ -1424,10 +1402,8 @@ def worker(args):
                 # Held-out batches below gather shadow bits for the final light estimate.
                 trainer.learned_lighting.refresh_visibility(data._camera_evaluation_dataset.image_views)
             with preserve_rng(torch, trainer.device), torch.no_grad():
-                evaluations = [('surface_samples', evaluation)]
-                if args.supervision == 'camera':
-                    iterator = iter(data._camera_evaluation_dataset)
-                    evaluations = [(view, next(iterator)) for view in data._camera_evaluation_dataset.views]
+                iterator = iter(data._camera_evaluation_dataset)
+                evaluations = [(view, next(iterator)) for view in data._camera_evaluation_dataset.views]
                 png_dir = directory/'heldout_views' if args.image_dataset else None
                 if png_dir is not None:
                     png_dir.mkdir()
@@ -1464,8 +1440,6 @@ def worker(args):
             # visibility/targets are held fixed; training timing includes fresh raster.
             previous_profiler=getattr(trainer,'surface_profiler',None)
             trainer.surface_profiler=None
-            renderer_profiles=[(r,r.profile) for r in getattr(trainer,'_camera_renderers',{}).values()]
-            for r,_ in renderer_profiles:r.profile=False
             try:
                 with preserve_rng(torch,trainer.device),torch.no_grad():
                     latency=[]
@@ -1482,7 +1456,6 @@ def worker(args):
                     scope='Held-out camera/sample visibility fixed; fresh source preparation, support, coefficients, material RGB and '+args.lighting+' shading; excludes raster/target/loss/backward')
             finally:
                 trainer.surface_profiler=previous_profiler
-                for r,profile in renderer_profiles:r.profile=profile
 
         # Run every end-of-run check, write the measurements either way, then fail.
         # An invalid run keeps its numbers for inspection but is marked INVALID.
@@ -1515,12 +1488,11 @@ def worker(args):
 
 
 def comparison_markdown(workflow):
-    lines = ['# Original HKTex versus HKS: '+('rasterized camera training' if workflow.get('supervision') == 'camera' else 'full surface-sample training'), '', workflow['protocol'], '',
+    lines = ['# Original HKTex versus HKS: rasterized camera training', '', workflow['protocol'], '',
         '**Experimental adapter:** raw training/quality measurements only; no validated speedup claim. '
         'Full checkpoints and manifests are retained for verification.', '', '| Job | Status |', '|---|---|']
-    if workflow.get('supervision') == 'camera':
-        lines[4:4] = ['Visibility: `'+workflow.get('visibility','fresh')+'`; shared target sampling: `'+workflow.get('target_sampling','cpu')+'`. GPU target times measure host work/enqueue; synchronized whole-run times include completion.', '']
-        lines[4:4] = ['Triangle rasterization backend: `'+workflow.get('raster_backend','cpu')+'`; fresh GPU mode retains visibility on device for HKS. Actual camera tiles, adaptive density and original-loop optimization. Lighting: `'+workflow.get('lighting',{}).get('mode','none')+'`; final quality aggregates recorded held-out views, while initial checks and forward latency use the saved first view.', '']
+    lines[4:4] = ['Visibility: `fresh`; shared target sampling: `gpu`. GPU target times measure host work/enqueue; synchronized whole-run times include completion.', '']
+    lines[4:4] = ['Triangle rasterization backend: `nvdiffrast`; fresh GPU mode retains visibility on device for HKS. Actual camera tiles, adaptive density and original-loop optimization. Lighting: `'+workflow.get('lighting',{}).get('mode','none')+'`; final quality aggregates recorded held-out views, while initial checks and forward latency use the saved first view.', '']
     if workflow.get('kernel_budget'):
         lines[4:4] = ['Kernel budget: `'+workflow['kernel_budget']+'` ('+('main experiment: upstream densification cap, 5x the initial kernels; '
             'kernel counts may differ between arms' if workflow['kernel_budget'] == 'author' else
@@ -1549,22 +1521,13 @@ def comparison_markdown(workflow):
         lines[4:4] = ['**Analytic lighting, not ray tracing:** both fields reconstruct sRGB material albedo, then share Lambert/GGX shading in linear radiance, including lit targets and timed forwards. Known light, fixed face normals, roughness/F0; no shadows, indirect light or inverse-light estimation. PSNR reference peak is 1 even when radiance exceeds 1. Do not compare these timings/PSNR with unlit or Mitsuba results.', 'Light/material controls: `'+json.dumps(workflow['lighting'],sort_keys=True)+'`.', '']
     if workflow.get('initialization_policy') == 'shared-camera-initial-model':
         lines[4:4] = ['**Explicit shared camera initialization:** native initial positions/face IDs and associated residual/mean colors are copied before any update. All other model fields, RNG, evaluation and fixed assets must match. Rejected proposals are retained.', '']
-    elif workflow.get('initialization_policy') == 'shared-kernel-placement':
-        lines[4:4] = ['**Explicit shared placement:** all workers use the first original kernel positions/face IDs. '
-            'Other model fields, RNG, sample pool and held-out batch must match exactly; placement receipts '
-            'and any rejected local placement proposals are retained.', '']
-    lines[4:4] = ['Surface adapter: `'+workflow.get('surface_adapter', 'reference')+'`.', '']
-    lines[4:4] = ['Association: '+('global spectral pixel KNN inverted into kernel/triangle support'
-        if workflow.get('support_domain')=='spectral' else 'kernel footprint (spectral radius, tau='
-        +str(workflow.get('footprint_tau'))+')')+'.', '']
-    if workflow.get('support_domain') == 'footprint':
-        lines[4:4]=['**Kernel-driven Heat-Kernel Splatting:** each kernel splats to every visible triangle within its spectral footprint '
-            '(Gaussian attenuation >= tau='+str(workflow.get('footprint_tau'))+'); no per-pixel KNN. Approximates the all-kernel HKTex field, '
-            'not native KNN-50; verified against the all-kernel oracle (RGB tol '+str(workflow.get('footprint_rgb_tol'))+').','']
-    elif workflow.get('support_domain') == 'spectral':
-        lines[4:4]=['**Spectral-support HKS:** global per-pixel float64 KNN, triangle-union coefficients and per-pixel membership filtering; no hop truncation. GPU/eager and native-field checks remain required.','']
+    lines[4:4] = ['Surface adapter: `direct`.', '']
+    lines[4:4] = ['Association: kernel footprint (spectral radius, tau='+str(workflow.get('footprint_tau'))+').', '']
+    lines[4:4]=['**Kernel-driven Heat-Kernel Splatting:** each kernel splats to every visible triangle within its spectral footprint '
+        '(Gaussian attenuation >= tau='+str(workflow.get('footprint_tau'))+'); no per-pixel KNN. Approximates the all-kernel HKTex field, '
+        'not native KNN-50; verified against the all-kernel oracle (RGB tol '+str(workflow.get('footprint_rgb_tol'))+').','']
     if workflow.get('allow_native_approximation',False):lines[4:4]=['**Approximation experiment:** strict GPU/eager operator checks remain required. Initial target PSNR may be up to '+str(workflow.get('max_initial_psnr_drop_db'))+' dB below native. Final quality and speed are unvalidated until measured.','']
-    lines[4:4] = ['Corner coefficient execution: `'+workflow.get('corner_evaluation','serial')+'`.', '']
+    lines[4:4] = ['Corner coefficient execution: `'+workflow['corner_evaluation']+'`.', '']
     lines[4:4] = ['HKS fixed sampling-probability cache: `'+str(workflow.get('cache_surface_sampling',False))+
         '`; training plots: `'+str(workflow.get('training_plots',True))+'`.', '']
     if workflow.get('profile_steps'):
@@ -1606,7 +1569,7 @@ def comparison_markdown(workflow):
         lines += ['', 'Final PSNR uses foreground-sample-weighted MSE across '+
             ', '.join(workflow['evaluation_views'])+'. Per-view scores remain in result.json; '
             'initial gates and forward latency use the saved first view.']
-    lines += ['', '| Metric | Original HKTex | HKS '+('camera pixels' if workflow.get('supervision') == 'camera' else 'sample tiles')+' |', '|---|---:|---:|']
+    lines += ['', '| Metric | Original HKTex | HKS camera pixels |', '|---|---:|---:|']
     for label, key in (('Completed updates', 'completed_updates'), ('Final kernel count', 'final_kernel_count'),
             ('Original optimise call seconds (includes setup/verification/plots)', 'original_optimise_call_seconds'),
             ('Training interval seconds (see scope)', 'training_interval_seconds'),
@@ -1614,7 +1577,7 @@ def comparison_markdown(workflow):
             ('Complete process wall seconds', 'process_wall_seconds'),
             ('Worker body seconds (excludes interpreter entry/initial source scan)', 'worker_wall_seconds'),
             ('Last sampled-batch loss', 'final_loss'),
-            ('Held-out deployed surface PSNR dB', 'heldout_surface_quality.trained_backend.psnr_db'),
+            ('Held-out deployed camera PSNR dB', 'heldout_surface_quality.trained_backend.psnr_db'),
             ('Held-out common native-field PSNR dB', 'heldout_surface_quality.native_field.psnr_db'),
             ('Peak allocated PyTorch bytes', 'memory.allocated_bytes'), ('Peak reserved PyTorch bytes', 'memory.reserved_bytes'),
             ('Geodesic warning calls', 'geodesic_warnings.warning_calls'),
@@ -1625,15 +1588,12 @@ def comparison_markdown(workflow):
             value = runs.get(backend, {})
             for part in key.split('.'): value = value.get(part, 'N/A') if isinstance(value, dict) else 'N/A'
             values.append('N/A' if value is None else str(value))
-        if workflow.get('supervision') == 'camera': label = label.replace('surface PSNR', 'camera PSNR')
         lines.append('| '+label+' | '+' | '.join(values)+' |')
     if len(runs) == 2:
         matched = runs['native']['controls_sha256'] == runs['hybrid']['controls_sha256'] and runs['native']['initial_identity'] == runs['hybrid']['initial_identity']
         lines += ['', 'Matched controls and initial model/RNG/pool/held-out receipts: '+str(matched)+'.']
         hashes=[runs[b].get('batch_sequence_sha256') for b in ('native','hybrid')]
-        label=('Identical camera metadata trajectory (not pixel content)' if workflow.get('raster_backend')=='nvdiffrast'
-               else 'Identical sampled-batch trajectory')
-        lines += [label+': '+(str(hashes[0]==hashes[1]) if all(hashes) else 'not recorded')+'.']
+        lines += ['Identical camera metadata trajectory (not pixel content): '+(str(hashes[0]==hashes[1]) if all(hashes) else 'not recorded')+'.']
     if any(run.get('relighting_evaluation') for run in runs.values()):
         lines += ['', '| Relighting test PSNR dB (sRGB primary / linear clipped) | Original HKTex | HKS |', '|---|---:|---:|']
         rows = []
@@ -1719,7 +1679,7 @@ def comparison_markdown(workflow):
                              'light %d position error / bbox diagonal, start → learned' % j)
                     lines.append('| '+preset+' '+label+' | '+' | '.join(geometry_cell(e) for e in estimates.values())+' |')
     for backend, run in runs.items():
-        lines += ['', '## '+backend, '', 'Held-out '+('camera' if workflow.get('supervision') == 'camera' else 'surface')+' quality: `'+json.dumps(run.get('heldout_surface_quality'))+'`.',
+        lines += ['', '## '+backend, '', 'Held-out camera quality: `'+json.dumps(run.get('heldout_surface_quality'))+'`.',
             'Peak PyTorch allocator bytes (excludes some driver/library memory): `'+json.dumps(run['memory'])+'`.',
             'Density count-change steps (zero-based): `'+str(run['density_parameter_change_steps'])+'`.']
         if run.get('target_texture_validation'):
@@ -1760,8 +1720,7 @@ def comparison_markdown(workflow):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--preset', choices=tuple(_PRESETS),
-        help='compare-128 expands the lit spectral-support comparison recipe; splat-128 is the same recipe '
-             'with footprint support; explicit options override it')
+        help='splat-128: the lit native HKTex versus HKS comparison recipe; explicit options override it')
     assets = sorted(p.stem.removesuffix('_training') for p in
                     (ROOT/'splatting_script/configs').glob('*_training.yaml'))
     parser.add_argument('--asset', choices=assets,
@@ -1779,30 +1738,16 @@ def main(argv=None):
     parser.add_argument('--evaluation-seed', type=int, default=1729)
     parser.add_argument('--initial-state', type=Path, help='A full-surface initial.pt; identity must match, no silent reset')
     parser.add_argument('--shared-initial-model', action='store_true',
-        help='Explicitly share native placement; camera mode also shares its initial residual/mean colors; all other state stays strict')
-    parser.add_argument('--surface-adapter', choices=('reference', 'optimized', 'aggressive', 'direct'), default='reference',
-        help='Use direct for the current GPU camera/sample-tile HKS path; other adapters are retained references. Native forward is unchanged')
+        help='Explicitly share native placement and its initial residual/mean colors; all other state stays strict')
     parser.add_argument('--allow-native-approximation',action='store_true',help='Explicit approximate native-field comparison; same-method implementation checks stay strict')
     parser.add_argument('--max-initial-psnr-drop-db',type=float,default=.5,help='Allowed initial validation PSNR drop vs native; not a final-quality guarantee')
-    parser.add_argument('--raster-backend',choices=('cpu','nvdiffrast'),default='cpu',help='Optional fresh CUDA raster; both arms use identical raster policy')
-    parser.add_argument('--hks-raster-io', choices=('reference', 'fused'), default='reference',
-        help='Fuse HKS CUDA projection and raster buffer decoding; native uses reference I/O')
-    parser.add_argument('--raster-near',type=float,default=.01,help='Explicit GPU clipping near plane, in mesh units; CPU reference keeps its original plane')
-    parser.add_argument('--support-domain', choices=('spectral','footprint'), default='footprint',
-        help='Footprint: true kernel-driven splatting with a spectral radius cutoff. '
-             'Spectral: exact per-pixel KNN (rasterized HKTex, pixel-driven)')
+    parser.add_argument('--raster-near',type=float,default=.01,help='Explicit GPU clipping near plane, in mesh units')
     parser.add_argument('--footprint-tau', type=float, default=1e-2,
-        help='Footprint mode: omit kernel/pixel pairs whose Gaussian attenuation is below tau')
+        help='Omit kernel/pixel pairs whose Gaussian attenuation is below tau')
     parser.add_argument('--footprint-weight-floor', type=float, default=0.,
-        help='Footprint mode: drop kernel/face pairs whose exact per-face filtered-weight bound is below this (0 = distance only)')
-    parser.add_argument('--footprint-rank-prune', choices=('on','off'), default='off',
-                        help='Drop footprint pairs that provably cannot reach any pixel top-30 (lossless)')
+        help='Drop kernel/face pairs whose exact per-face filtered-weight bound is below this (0 = distance only)')
     parser.add_argument('--footprint-rgb-tol', type=float, default=1e-3,
-        help='Footprint mode: max RGB difference allowed versus the all-kernel field in the verify gate')
-    parser.add_argument('--corner-evaluation',choices=('serial','parallel','shared'),default='serial',help='parallel: corner/Gram contraction in one program; shared: heat once per unique (kernel, vertex), gathered per pair')
-    parser.add_argument('--visibility', choices=('fresh','reuse'), default='fresh', help='Reuse fixed view raster/geometry; rerasterize changed views. Initial work stays timed')
-    parser.add_argument('--visibility-cache-mib', type=int, default=64)
-    parser.add_argument('--target-sampling', choices=('cpu','gpu'), default='cpu', help='Shared camera target backend; GPU uploads fixed input pixels once and validates exact lookups')
+        help='Max RGB difference allowed versus the all-kernel field in the verify gate')
     parser.add_argument('--max-target-texture-mib', type=int, default=512)
     parser.add_argument('--image-dataset', type=Path, default=None,
                         help='NeRF-synthetic folder: train on its train-split images, evaluate on its test split')
@@ -1876,8 +1821,7 @@ def main(argv=None):
         help='Prefilter grid height for ground-truth envmaps in the relighting evaluation (width 2x)')
     parser.add_argument('--prt-transfer', type=Path, default=ROOT/'experiments/teapot_prt/transfer.npz',
         help='PRT transfer.npz of the lit-dataset mesh (raw space); its mesh is used for shadow rays')
-    parser.add_argument('--supervision', choices=('surface','camera'), default='surface', help='Camera rasterizes fresh triangles each frame; disables the surface importance pool for both arms')
-    parser.add_argument('--lighting', choices=('none','diffuse','ggx','precomputed'), default='none',
+    parser.add_argument('--lighting', choices=('none','ggx','precomputed'), default='none',
         help='Optional shared analytic distant light; none preserves unlit RGB. Lit targets/loss use linear radiance, not ray tracing. '
              'precomputed: the field learns linear albedo, rendered as albedo times per-pixel shading from --lit-datasets')
     parser.add_argument('--lighting-backend', choices=('auto','torch'), default='auto',
@@ -1914,18 +1858,14 @@ def main(argv=None):
     if args.preset:
         parser.set_defaults(**_preset_defaults(args.preset, args.asset or 'converse'))
         args = parser.parse_args(argv)
-    if args.image_dataset and (args.supervision != 'camera' or args.raster_backend != 'nvdiffrast'
-            or args.target_sampling != 'gpu' or args.lighting != 'none'
-            or not (args.image_dataset/'transforms_train.json').is_file()):
-        parser.error('--image-dataset needs camera supervision, nvdiffrast, GPU targets, --lighting none and transforms_train.json')
+    if args.image_dataset and (args.lighting != 'none' or not (args.image_dataset/'transforms_train.json').is_file()):
+        parser.error('--image-dataset needs --lighting none and transforms_train.json')
     lit_requested = (args.lighting == 'precomputed' or args.lit_datasets or args.relight_eval or args.albedo_eval
                      or args.learn_lighting == 'on')
     if lit_requested:
-        if (not args.lit_datasets or args.lighting != 'precomputed' or args.image_dataset or args.supervision != 'camera'
-                or args.raster_backend != 'nvdiffrast' or args.target_sampling != 'gpu' or args.resolution != 128):
+        if (not args.lit_datasets or args.lighting != 'precomputed' or args.image_dataset or args.resolution != 128):
             parser.error('--lighting precomputed, --lit-datasets, --relight-eval and --albedo-eval go together: they need '
-                         '--lit-datasets, --lighting precomputed, camera supervision, nvdiffrast, GPU targets, --resolution 128 '
-                         'and no --image-dataset')
+                         '--lit-datasets, --lighting precomputed, --resolution 128 and no --image-dataset')
         for folder, splits in [(f, ('train', 'test')) for f in args.lit_datasets]+[(f, ('test',)) for f in args.relight_eval or ()]:
             missing = [n for s in splits for n in ['transforms_%s.json' % s]+['%s_%d_%s.npy' % (k, args.resolution, s)
                        for k in ('rgb_linear', 'alpha', 'shading')] if not (folder/n).is_file()]
@@ -1981,27 +1921,16 @@ def main(argv=None):
         if height < 8 or width < 8 or args.env_map_smooth < 0 or args.env_map_l2 < 0 or not 0 <= args.env_map_threshold < 1 \
                 or args.env_map_eval_resolution < 8 or (args.env_map_lr is not None and args.env_map_lr <= 0):
             parser.error('--env-map needs H, W >= 8, nonnegative priors, threshold in [0,1), eval resolution >= 8, positive rate')
-    if args.cameras_file and (args.supervision!='camera' or not args.cameras_file.is_file()):
-        parser.error('--cameras-file requires camera supervision and an existing JSON file')
+    if args.cameras_file and not args.cameras_file.is_file():
+        parser.error('--cameras-file requires an existing JSON file')
     if (not all(math.isfinite(x) for x in (*args.light_direction,args.light_ambient,args.light_intensity,args.material_roughness,args.material_specular))
             or sum(x*x for x in args.light_direction)<=0 or args.light_ambient<0 or args.light_intensity<0
             or not .05<=args.material_roughness<=1 or not 0<=args.material_specular<=1):
         parser.error('Light/material settings must be finite, direction nonzero, intensities nonnegative, roughness .05..1 and F0 0..1')
-    if args.lighting!='none' and args.supervision!='camera':
-        parser.error('Lighting requires camera supervision with surface normals and view directions')
     if not 0<=args.max_initial_psnr_drop_db<float('inf'):parser.error('Initial quality bound must be finite and nonnegative')
     if not 0 < args.raster_near < float('inf'):parser.error('GPU near plane must be finite and positive')
-    if args.hks_raster_io == 'fused' and args.raster_backend != 'nvdiffrast':
-        parser.error('Fused HKS raster I/O requires --raster-backend nvdiffrast')
-    if args.raster_backend == 'nvdiffrast' and (args.supervision != 'camera' or args.target_sampling != 'gpu' or args.visibility != 'fresh' or args.surface_adapter != 'direct'):
-        parser.error('nvdiffrast requires camera supervision, GPU targets, fresh visibility and direct adapter')
-    if args.raster_backend=='nvdiffrast' and args.resolution%8:parser.error('CUDA raster resolution must be a multiple of 8')
-    if args.visibility_cache_mib < 1: parser.error('Visibility budget must be positive')
-    if args.visibility == 'reuse' and args.supervision != 'camera':
-        parser.error('Visibility reuse requires camera supervision')
+    if args.resolution%8:parser.error('CUDA raster resolution must be a multiple of 8')
     if args.max_target_texture_mib < 1: parser.error('Target texture budget must be positive')
-    if args.target_sampling == 'gpu' and args.supervision != 'camera':
-        parser.error('GPU target sampling requires camera supervision')
     if args.resolution < 8: parser.error('Resolution must be >=8')
     if args.profile_start < 0 or args.profile_steps < 0: parser.error('Profile start/steps must be nonnegative')
     if args.execute and os.environ.get('TRITON_INTERPRET') == '1':

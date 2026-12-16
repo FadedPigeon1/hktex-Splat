@@ -28,7 +28,7 @@ def shade_material(albedo, normals, view_directions, *, mode='none',
                    roughness=.35, specular=.04, backend='auto'):
     """Shade sRGB albedo into linear RGB radiance, independently of heat kernels.
 
-    A world-space distant light uses Lambert diffuse and optional isotropic GGX,
+    ``ggx``: a world-space distant light with Lambert diffuse and isotropic GGX,
     separable Smith masking and Schlick Fresnel. Ambient is a diffuse fill, not
     traced indirect light. Roughness/F0 are fixed material controls, not learned.
     CUDA auto uses a first-order albedo kernel for contiguous fixed geometry;
@@ -41,7 +41,7 @@ def shade_material(albedo, normals, view_directions, *, mode='none',
     import math
     import torch
     import torch.nn.functional as F
-    if mode not in ('diffuse', 'ggx'):
+    if mode != 'ggx':
         raise ValueError('Unknown lighting mode')
     if (not all(math.isfinite(x) for x in (*direction, ambient, intensity, roughness, specular))
             or len(direction) != 3 or sum(x*x for x in direction) <= 0
@@ -62,7 +62,7 @@ def shade_material(albedo, normals, view_directions, *, mode='none',
         raise ValueError('Fused lighting requires CUDA float32 albedo and contiguous fixed normal/view inputs')
     if fused and backend != 'torch':
         from hktex_splatting.rendering.splat_autograd import material_lighting
-        return material_lighting(albedo, normals, view_directions, mode, direction,
+        return material_lighting(albedo, normals, view_directions, direction,
                                  ambient, intensity, roughness, specular)
     n = F.normalize(normals.to(albedo), dim=-1, eps=1e-6)
     v = F.normalize(view_directions.to(albedo), dim=-1, eps=1e-6)
@@ -72,19 +72,16 @@ def shade_material(albedo, normals, view_directions, *, mode='none',
     # Both branches stay finite even for the inactive low-sRGB branch.
     linear = torch.where(albedo <= .04045, albedo/12.92,
                          ((albedo+.055).clamp_min(0)/1.055).pow(2.4))
-    diffuse = linear/math.pi
-    highlight = 0.
-    if mode == 'ggx':
-        h = F.normalize(l+v, dim=-1, eps=1e-6)
-        nh = (n*h).sum(-1, keepdim=True).clamp(0, 1)
-        vh = (v*h).sum(-1, keepdim=True).clamp(0, 1)
-        alpha2 = roughness**4  # perceptual roughness -> alpha = roughness squared
-        distribution = alpha2/(math.pi*(nh.square()*(alpha2-1)+1).square())
-        def masking(cosine):
-            return 2*cosine/(cosine+(alpha2+(1-alpha2)*cosine.square()).sqrt())
-        fresnel = specular+(1-specular)*(1-vh).pow(5)
-        highlight = distribution*masking(nl)*masking(nv)*fresnel/(4*nv.clamp_min(1e-6))
-        diffuse = diffuse*(1-fresnel)
+    h = F.normalize(l+v, dim=-1, eps=1e-6)
+    nh = (n*h).sum(-1, keepdim=True).clamp(0, 1)
+    vh = (v*h).sum(-1, keepdim=True).clamp(0, 1)
+    alpha2 = roughness**4  # perceptual roughness -> alpha = roughness squared
+    distribution = alpha2/(math.pi*(nh.square()*(alpha2-1)+1).square())
+    def masking(cosine):
+        return 2*cosine/(cosine+(alpha2+(1-alpha2)*cosine.square()).sqrt())
+    fresnel = specular+(1-specular)*(1-vh).pow(5)
+    highlight = distribution*masking(nl)*masking(nv)*fresnel/(4*nv.clamp_min(1e-6))
+    diffuse = linear/math.pi*(1-fresnel)
     direct = diffuse*nl+highlight
     return ambient*linear+intensity*torch.where((nl > 0)&(nv > 0), direct, 0.)
 

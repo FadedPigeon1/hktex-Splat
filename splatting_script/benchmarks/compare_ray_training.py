@@ -1,4 +1,9 @@
-"""Compare original Mitsuba ray training and lit HKS against shared ray targets."""
+"""Compare original Mitsuba ray training and lit HKS against shared ray targets.
+
+The HKS arm always uses kernel-driven footprint splatting (tau 0.01, no weight
+floor). Earlier versions defaulted to a per-pixel KNN mode, so a recorded command
+that did not select footprint support now trains a different HKS arm.
+"""
 
 import argparse
 from contextlib import ExitStack, nullcontext
@@ -15,6 +20,22 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from hktex_splatting.utils.experiment_io import ROOT
+
+
+def check_camera(sensor,camera,mi,np):
+    """Check native sensor rays against the recorded raster camera before timing."""
+    from hktex_splatting.rendering.camera_raster import perspective_camera_basis
+    origin,basis=perspective_camera_basis(camera['position'],camera['target'])
+    ty=np.tan(np.deg2rad(camera['fov_y_degrees'])/2)
+    maximum=0.
+    for u,v in ((.5,.5),(.25,.5),(.5,.25)):
+        ray,_=sensor.sample_ray(0.,.5,mi.Point2f(u,v),mi.Point2f(.5,.5))
+        actual=np.asarray(ray.d).reshape(3,-1)[:,0]
+        expected=basis@np.array([(2*u-1)*ty*camera['width']/camera['height'],(1-2*v)*ty,1.])
+        expected/=np.linalg.norm(expected)
+        error=float(np.abs(actual-expected).max());maximum=max(maximum,error)
+        if error>2e-5:raise RuntimeError('Mitsuba/raster camera ray mismatch: '+str(error))
+    return dict(passed=True,max_direction_error=maximum)
 
 
 def scale_epoch_schedulers(optimizers, epochs, updates):
@@ -119,15 +140,6 @@ def write_report(path, args, setup_seconds, results, *, frames=(), profiles=None
             elapsed = final['training_seconds']
             count = final['update']
             lines.append(f'| {label} | {count} | {elapsed:.3f} | {1000 * elapsed / count:.3f} |')
-        if args.independent_density:
-            lines.extend(['', 'Native uses original density control. HKS uses its residual/cost policy.',
-                          '', '| Method | Final kernels | Count-changing updates |',
-                          '|---|---:|---|'])
-            for label, rows in results.items():
-                final = rows[-1]
-                events = ', '.join(f"{e['update']} ({e['before']} → {e['after']})"
-                                   for e in final['density_events'] if e['before'] != e['after'])
-                lines.append(f"| {label} | {final['kernels']} | {events or 'None'} |")
         path.write_text('\n'.join(lines) + '\n')
         return
     lines = [
@@ -224,10 +236,9 @@ def execute(args):
     from hktex.utils import load_config, seed_everything
     from hktex_splatting.rendering.cameras import cameras
     from hktex_splatting.rendering.cuda_mesh_raster import HksCudaMeshRaster
-    from hktex_splatting.training.surface_adapter import surface_forward
+    from hktex_splatting.training.hks_forward import surface_forward
     from hktex_splatting.training.surface_profile import SurfaceStageProfiler
     from hktex_splatting.training.training_checks import tree_hash
-    from splatting_script.benchmarks.compare_rendering import check_camera
 
     def sync():
         dr.sync_thread()
@@ -495,7 +506,7 @@ def execute(args):
         trainer.reset_knn()
         return rgb.clamp(0., 1.)
 
-    def predict_hks(trainer, frame, index, *, density=False):
+    def predict_hks(trainer, frame, index):
         with stage(trainer, 'camera_raster'):
             ids, bary, _ = raster.buffers(frame['camera'], include_depth=False)
         torch._assert_async((ids == frame['ids']).all(), 'Camera visibility changed during HKS training')
@@ -511,9 +522,6 @@ def execute(args):
         batch = dict(face_id=fids, bary=bc, _camera_device=True, _camera_ids=selected,
                      _camera_bary=bary, _camera_pixels=pixels, lighting_normal=shading_normals,
                      lighting_view=positions.new_tensor(frame['camera']['position']) - positions)
-        if density:
-            rgb, tape = surface_forward(trainer.hks, batch, trace=True)
-            return rgb.clamp(0., 1.), tape, batch
         return surface_forward(trainer.hks, batch).clamp(0., 1.)
 
     def run_arm(label, trainer, predict, train):
@@ -575,9 +583,6 @@ def execute(args):
                 for controller in trainer.density_controllers:
                     for method in ('pre_backward_step', 'post_backward_step'):
                         instrument(stack, trainer, controller, method, f'density/{type(controller).__name__}/{method}')
-                if hasattr(trainer, 'custom_density'):
-                    for method in ('observe', 'pre_backward_step', 'post_backward_step'):
-                        instrument(stack, trainer, trainer.custom_density, method, f'hks_density/{method}')
             train(evaluate)
         if trainer.stage_profile is not None:
             profiles[label] = trainer.stage_profile.summary()
@@ -730,25 +735,13 @@ def execute(args):
             for optimizer in trainer.optimizers:
                 trainer.foreach_callback(lambda cb: cb.on_before_zero_grad(trainer, optimizer))
                 optimizer.zero_grad()
-            custom = getattr(trainer, 'custom_density', None)
-            if custom is not None and step < custom.cfg.stop_iter:
-                rgb, tape, batch = predict_hks(trainer, frame, 0, density=True)
-                kernels = tape['support_kernels'].long()
-                counts = rgb.new_zeros(trainer.model.model.N_sources)
-                counts.scatter_add_(0, kernels, torch.ones_like(kernels, dtype=counts.dtype))
-                custom.observe(batch, counts)
-                width = trainer.model.model.cfg.knn_inner_k or 30
-                custom.pre_backward_step(step, rgb.detach(), frame['target'],
-                    tape['top'][:, :width].T[..., None].detach(),
-                    tape['weights'][:, :width].T[..., None].detach())
-            else:
-                rgb = predict_hks(trainer, frame, 0)
+            rgb = predict_hks(trainer, frame, 0)
             # Same per-ray L1 as native (dot(err, 1), mean) on the same clipped/tone-mapped values.
             predicted, target = loss_space(rgb), loss_space(frame['target'])
             loss = (predicted - target).abs().sum(dim=1).mean()
             torch._assert_async(torch.isfinite(loss), 'Nonfinite HKS training loss')
             # Use the original first-hit statistics and density controllers in both arms.
-            if custom is None and trainer.has_density_controllers:
+            if trainer.has_density_controllers:
                 stats = trainer._ray_topk_from_first_hits(frame['raster_hit_points'], frame['raster_hit_faces'])
                 contributions, top, weights, kernel_info = stats
                 for controller in trainer.density_controllers:
@@ -763,19 +756,10 @@ def execute(args):
                     if param.grad is not None:
                         torch._assert_async(torch.isfinite(param.grad).all(), 'Nonfinite HKS gradient')
             trainer.foreach_callback(lambda cb: cb.on_after_backward(trainer))
-            if custom is not None:
-                event_count = len(custom.events)
-                custom.post_backward_step(step)
-                if len(custom.events) != event_count:
-                    event = dict(custom.events[-1], update=step + 1)
-                    trainer.density_events.append(event)
-                    trainer.previous_kernel_count = event['after']
-                    print(f'HKS density update {step + 1}: {event}', flush=True)
-            else:
-                for controller in trainer.density_controllers:
-                    controller.refresh_state()
-                    controller.post_backward_step(step=step, eigalbo_interp=trainer.model.eigalbo_interp,
-                        kernel_info=kernel_info, tracer=trainer.model.tracer)
+            for controller in trainer.density_controllers:
+                controller.refresh_state()
+                controller.post_backward_step(step=step, eigalbo_interp=trainer.model.eigalbo_interp,
+                    kernel_info=kernel_info, tracer=trainer.model.tracer)
             for optimizer in trainer.optimizers:
                 trainer.foreach_callback(lambda cb: cb.on_before_optimizer_step(trainer, optimizer))
                 try:
@@ -845,15 +829,9 @@ def execute(args):
     if tree_hash(hks.model.state_dict()) != initialization:
         raise RuntimeError('Initial HKS state differs from native')
     hks.hks = SimpleNamespace(model=hks.model.model, mesh=hks.mesh, eigalbo_interp=hks.model.eigalbo_interp,
-        surface_options=dict(surface_adapter='direct', support_domain=args.hks_support_domain, support_cap=0,
-                             corner_evaluation='shared' if args.hks_support_domain == 'footprint' else 'parallel',
-                             footprint_tau=.01, footprint_rgb_tol=1e-3, footprint_weight_floor=0., footprint_rank_prune=False,
+        surface_options=dict(support_cap=0, footprint_tau=.01, footprint_rgb_tol=1e-3, footprint_weight_floor=0.,
                              max_buffer_mib=args.max_buffer_mib, max_contributions=args.max_contributions, lighting=lighting))
     hks.density_events, hks.previous_kernel_count = [], hks.model.model.N_sources
-    if args.independent_density:
-        from hktex_splatting.training.density_controllers import HksDensity
-        hks.custom_density = HksDensity(SimpleNamespace(
-            model=hks.model.model, mesh=hks.mesh, optimizers=hks.optimizers))
     sync()
     hks_setup_seconds = time.perf_counter() - hks_setup_start
     results['Lit HKS'] = run_arm('HKS', hks, predict_hks, lambda evaluate: hks_train(hks, evaluate))
@@ -866,9 +844,8 @@ def execute(args):
     hks_support = {k: (v if isinstance(v, (int, float, str, bool, type(None))) else str(v))
                    for k, v in (getattr(hks.hks, 'camera_selector_stats', None) or {}).items()}
     hks.reset_knn()
-    expected_backend = 'kernel_footprint' if args.hks_support_domain == 'footprint' else None
-    if expected_backend and hks_support.get('backend') != expected_backend:
-        raise RuntimeError(f'HKS arm ran support backend {hks_support.get("backend")!r}, expected {expected_backend!r}')
+    if hks_support.get('backend') != 'kernel_footprint':
+        raise RuntimeError(f'HKS arm ran support backend {hks_support.get("backend")!r}, expected \'kernel_footprint\'')
     print(f'HKS support engine: {hks_support}', flush=True)
     if author_images is not None:
         print('Rendering final full-frame HKS predictions.', flush=True)
@@ -889,7 +866,7 @@ def execute(args):
                  author_images=author_images)
     with report.open('a') as stream:
         stream.write('\n### Verification\n\n'
-            f"HKS support engine (`--hks-support-domain {args.hks_support_domain}`): `{json.dumps(hks_support, sort_keys=True)}`.\n\n"
+            f"HKS support engine: `{json.dumps(hks_support, sort_keys=True)}`.\n\n"
             f"Native: original `{cfg.trainer.base_integrator}` integrator, max depth {cfg.trainer.integrator_max_depth}, "
             f"{cfg.trainer.grad_spp} gradient samples per ray; held-out predictions traced at {args.target_spp} spp (HKS output is noise-free).\n\n"
             f"Loss (both arms): per-ray L1 on clipped RGB{' after the author log/gamma tone-map' if tone_map else ' in linear space'} "
@@ -930,8 +907,6 @@ def main():
         default='mitsuba-environment', help='Match the constant Mitsuba emitter or replay the older directional shader.')
     parser.add_argument('--timing-only', action='store_true',
         help='Time training updates without held-out evaluation. Report projection mismatches as warnings.')
-    parser.add_argument('--independent-density', action='store_true',
-        help='Use original density control for Mitsuba and the HKS residual/cost policy for lit HKS.')
     parser.add_argument('--boundary-stop', action='store_true',
         help='Stop geodesic updates at mesh boundaries in both arms.')
     parser.add_argument('--hks-loss-floor', type=float, default=0.,
@@ -943,9 +918,6 @@ def main():
     parser.add_argument('--loss-space', choices=('author', 'linear'), default='author',
         help="author: keep the config's use_linear_gamma_space (the upstream ray configs log/gamma tone-map "
              'prediction and target before L1, in both arms); linear: plain L1 on clipped linear RGB.')
-    parser.add_argument('--hks-support-domain', choices=('spectral', 'footprint'), default='spectral',
-                        help='footprint: kernel-driven Heat-Kernel Splatting with the splat-128 settings '
-                             '(tau 0.01, no weight floor, shared corners); spectral: pixel-driven KNN-50')
     parser.add_argument('--near', type=float, default=.01)
     parser.add_argument('--seed', type=int, default=0)
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')
@@ -975,8 +947,6 @@ def main():
         parser.error('Full-image metrics require resolution >=176 for MS-SSIM and held-out evaluation')
     if not math.isfinite(args.target_psnr) or not 0 < args.near < math.inf:
         parser.error('PSNR must be finite and the near plane must be finite and positive')
-    if args.independent_density and args.kernels >= 5000:
-        parser.error('The HKS policy needs fewer than 5000 initial kernels to leave room for densification')
     for source in (args.config, args.renderer_config, args.mesh, args.cameras):
         if source is None:
             continue

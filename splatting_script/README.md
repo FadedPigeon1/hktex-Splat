@@ -9,20 +9,20 @@ Original HKTex's own experiment entry point remains `optimisation.py`.
 
 | Path | Contents |
 | --- | --- |
-| `experiments/train_surface.py` | Main entry point: paired native HKTex / HKS adaptive training (`--preset compare-128` or `splat-128`). |
+| `experiments/train_surface.py` | Main entry point: paired native HKTex / HKS adaptive training (`--preset splat-128`). |
 | `experiments/geodesic_capture.py` | Optional `--trace-diagnostics` instrumentation used by `train_surface`. |
 | `experiments/progress.py` | Live per-worker progress that `train_surface` reads from each worker's `trajectory.jsonl`. |
-| `benchmarks/` | `compare_rendering`, `compare_ray_training`, `camera_scaling` (see below). |
+| `benchmarks/` | `compare_ray_training`, `camera_scaling` (see below). |
 | `reconstruction/` | Image-based mesh reconstruction: `photos_to_hks` (one command, photos to trained HKS), `import_nerf_synthetic`, `render_multiview`, `run_2dgs`, `extract_mesh`, `prepare_mesh`; `twodgs/` is vendored upstream 2D Gaussian Splatting (see `twodgs/UPSTREAM.md`). |
 | `relighting/` | Relighting tools: `render_lit` (renders the lit preset datasets; `check`, `calibrate`, `render`, `presets` subcommands), `shading_maps` (shading and basis maps), `prt` (PRT transfer and light visibility), `sh` (spherical harmonics); torch self-tests `check_light_geometry` (learned light geometry, GPU), `check_principled` (`--material principled`), `check_env_shading` (`--env-map`, `--material-channels`); CPU preview reports `glossy_report`, `chrome_report`. |
 | `configs/` | Per-asset `<asset>_training.yaml` recipes (each one is a `--asset` choice), the `converse_boundary_stop.yaml` preset overlay and `authors_source.json`. |
 
 ## Recommended: adaptive camera training with lighting
 
-The current `compare-128` preset compares native HKTex with spectral-support HKS
+The `splat-128` preset compares native HKTex with kernel-driven HKS
 using fresh GPU triangle rasterization, shared targets and analytic GGX lighting,
-original optimizers and original density policies. `splat-128` is the same recipe
-with kernel-driven footprint support (tau=1e-2, no weight floor, shared corner heats). `hybrid` means HKS; it does
+original optimizers and original density policies. Support is each kernel's spectral
+footprint (tau=1e-2, no weight floor). `hybrid` means HKS; it does
 not select conventional 2D Gaussian Splatting. The field evaluation changes,
 while original HKTex source files remain intact.
 
@@ -37,20 +37,20 @@ count, a controlled speed comparison at equal size. Runs made before
 ```bash
 # Preview only: no Torch import or GPU work.
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse
+  --preset splat-128 --asset converse
 
 # Initialize and verify both implementations; no training loop.
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse --verify-only --execute
+  --preset splat-128 --asset converse --verify-only --execute
 
 # Short training smoke check.
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse --iterations 40 --kernels 1000 \
+  --preset splat-128 --asset converse --iterations 40 --kernels 1000 \
   --execute --output experiments/converse_lighting_smoke
 
 # Full comparison: 5,000 initial kernels, 5,000 updates per method.
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse \
+  --preset splat-128 --asset converse \
   --execute --output experiments/converse_lighting_full
 ```
 
@@ -68,17 +68,14 @@ Useful explicit overrides:
 | `--backend native` | Train/verify native HKTex only. |
 | `--resolution 256` | Override image resolution; check GPU memory and correctness first. |
 | `--lighting none` | Unlit material RGB instead of analytic GGX. |
-| `--lighting diffuse` | Analytic diffuse-only lighting. |
 | `--material-roughness 0.2` | Change fixed GGX roughness, not a learned material parameter. |
 | `--light-direction 0.3 0.8 0.6` | Set the world-space surface-to-light direction. |
-| `--support-domain spectral` | Pixel-driven rasterized HKTex (per-pixel KNN) instead of footprint splatting. |
 | `--no-gate-reuse` | Rerun the full initial gate in the train job instead of reusing the passed verify gate. |
 
 The preset uses a shared boundary-stop overlay and bounded initial native
 approximation, both recorded in receipts. Independent implementation/gradient
 checks remain strict. An initial quality allowance does not guarantee final PSNR.
-Without a preset, the CLI defaults are surface supervision, footprint support
-(tau=1e-2) and no lighting. Do not infer the preset from the entry point's filename.
+Without a preset, the CLI defaults are footprint tau=1e-2 and no lighting. Do not infer the preset from the entry point's filename.
 
 ## Reports, checkpoints and images
 
@@ -98,7 +95,7 @@ Shared analytic lighting is not ray tracing or the complete original Mitsuba run
 
 ```bash
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse --iterations 160 \
+  --preset splat-128 --asset converse --iterations 160 \
   --profile-start 100 --profile-steps 8 --execute \
   --output experiments/converse_lighting_profile
 ```
@@ -116,12 +113,15 @@ a Blender NeRF export or `data/nerf_synthetic/<scene>`:
 
 ```bash
 # See the plan and which stages are already done (CPU only, starts nothing):
-python -B -m splatting_script.reconstruction.photos_to_hks --images data/nerf_synthetic/lego
+python -B -m splatting_script.reconstruction.photos_to_hks --images data/nerf_synthetic/lego --name my_lego
 
 # Run the pending stages on a GPU node. Stage the environment first (below):
 source splatting_script/stage_env.sh
-$HKTEX_PY -B -m splatting_script.reconstruction.photos_to_hks --images data/nerf_synthetic/lego --execute
+$HKTEX_PY -B -m splatting_script.reconstruction.photos_to_hks --images data/nerf_synthetic/lego --name my_lego --execute
 ```
+
+Pick a new `--name`. The repository records the mesh checksums of our own `lego_recon` and
+`lego_recon_60k`, so a mesh rebuilt under the name `lego` is rejected at the spectral stage.
 
 **Stage the environment on the GPU node.** Importing torch, Mitsuba etc. from the
 shared `/scratch` filesystem takes 80–400 s per Python process, and a workflow starts
@@ -211,13 +211,26 @@ python -B -m splatting_script.experiments.train_surface \
   --execute --output experiments/teapot_recon_images
 ```
 
-`--image-dataset` requires camera supervision, nvdiffrast, GPU targets,
-`--lighting none` and a `transforms_train.json`; the preset supplies the first
-three. A new asset also needs `configs/<asset>_training.yaml`, a
+`--image-dataset` requires `--lighting none` and a `transforms_train.json`. A new asset also needs `configs/<asset>_training.yaml`, a
 `data/<asset>/cameras.json` and either an entry in `hktex_splatting/prepare_assets.py` or a
 `data/<asset>/asset.json` record (`photos_to_hks` writes all three).
 
 ### Relighting: learn albedo from lit presets
+
+The lit datasets are made once, on a GPU node. They need the original teapot
+(`data/teapot/prepared/teapot.glb`), its views (`experiments/teapot_multiview`, step 1 above)
+and the reconstructed mesh (`data/teapot_recon/prepared/`). The repository records that mesh's
+checksum, so use our copy rather than a rebuilt one.
+
+```bash
+# Render the teapot under five lightings, trace its sky shadows, then store per-pixel shading
+python -B -m splatting_script.relighting.render_lit render
+python -B -m splatting_script.relighting.prt transfer
+L=experiments/teapot_lit
+python -B -m splatting_script.relighting.shading_maps $L/day $L/sunset $L/night $L/overcast $L/golden_hour
+```
+
+Then train:
 
 ```bash
 python -B -m splatting_script.experiments.train_surface \
@@ -234,8 +247,7 @@ are training presets (each adds its own train views and targets);
 `--albedo-eval DIR` names the albedo ground truth (`albedo_128_test.npy`,
 `alpha_128_test.npy`); by default a sibling `albedo/` folder of the first lit
 dataset is used when present. These options require `--lighting precomputed`,
-camera supervision, nvdiffrast, GPU targets, `--resolution 128` and no
-`--image-dataset`; the workflow forwards them to every worker and records file
+`--resolution 128` and no `--image-dataset`; the workflow forwards them to every worker and records file
 hashes in the manifests.
 
 Each training worker's `result.json` gains `relighting_evaluation`: per
@@ -310,23 +322,11 @@ bit-identity of the Lambert path with the original repository.
 | Entry point | Scope |
 | --- | --- |
 | `splatting_script.benchmarks.camera_scaling` | Paired adaptive training at multiple resolutions; use its preview/help to inspect propagated controls. |
-| `splatting_script.benchmarks.compare_rendering` | Original-render versus HKS render-only comparison, not full training. `--support-domain` selects footprint (default) or spectral. |
-| `splatting_script.benchmarks.compare_ray_training` | Original Mitsuba ray-traced training versus HKS on the authors' `multiview_hktex_knn_ray_small.yaml`. `--hks-support-domain footprint` for true splatting; `--loss-space author` (default) keeps the authors' log/gamma loss; their full protocol is `--kernels 5000 --iterations 3840`. |
-| `splatting_script.experiments.train_surface --supervision surface` | Original mesh-sample supervision; no camera triangle rasterization. |
+| `splatting_script.benchmarks.compare_ray_training` | Original Mitsuba ray-traced training versus HKS on the authors' `multiview_hktex_knn_ray_small.yaml`. `--loss-space author` (default) keeps the authors' log/gamma loss; their full protocol is `--kernels 5000 --iterations 3840`. |
 
 All execution (except `prepare_mesh`, `import_nerf_synthetic`, `render_lit presets` and the
 preview reports) needs a usable NVIDIA CUDA GPU; Slurm is optional. Tools never
 request allocations automatically. CPU previews need neither GPU nor prepared
-assets. The retired graph support domain, the fixed-kernel benchmark chain
-(`compare_backends`, `renderer_comparison`, `compare_training`, `pipeline_*`), the
-resident selector reference stack and custom density/optimizer policies were
-removed on 2026-12-12, along with `spectral_distances`, `native_reference`, the
-`maintenance` package and the `benchmarks/legacy` package (its geodesic capture now lives
-in `experiments/`); git history keeps them. Runtime safety checks and original density policies remain.
+assets.
 
-See the [current implementation/run guide](../hktex_splatting/README.md),
-[architecture](../docs/HEAT_KERNEL_SPLATTING_ARCHITECTURE.md),
-[profiler guide](../docs/BENCHMARK_PROFILER.md),
-[work log](../docs/HKS_WORK_LOG.md) and
-[cleanup/recovery record](../docs/HKS_RESULTS_CLEANUP.md). Earlier reports retain
-historical commands; use the current READMEs for new runs.
+See the [HKS README](../hktex_splatting/README.md) for the method, setup, results and code map.

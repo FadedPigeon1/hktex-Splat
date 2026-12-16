@@ -1,11 +1,10 @@
-"""Rasterize fixed triangles with the preserved float64 clipping and depth rules.
+"""Numba kernel with the float64 clipping and depth rules of the NumPy reference.
 
-CPU mesh visibility before spectral rendering; preserves pixel ties.
-Main API: _fast_kernel, StaticRaster."""
+Used by camera_raster.rasterize_numba; preserves pixel ties.
+Main API: _fast_kernel."""
 import math
 import numpy as np
 from numba import njit
-from hktex_splatting.rendering.camera_raster import perspective_camera_basis
 
 
 @njit(cache=False, fastmath=False)
@@ -117,27 +116,3 @@ def _fast_kernel(vertices, faces, face_ids, origin, basis, width, height,
             if np.isfinite(depth[y, x]):
                 image[y, x, 1] = 255
     return image, depth, count, winners, barys
-
-
-class StaticRaster:
-    """Float64 CPU rasterizer of a fixed mesh using the Numba kernel."""
-    def __init__(self, vertices, faces):
-        self.vertices = np.ascontiguousarray(vertices, dtype=np.float64)
-        self.faces = np.ascontiguousarray(faces, dtype=np.int64)
-        self.face_ids = np.arange(len(faces), dtype=np.int64)
-        self.near = max(max(float(np.linalg.norm(np.ptp(vertices, axis=0))), 1e-12)*1e-7, 1e-12)
-
-    def _camera_parameters(self, camera):
-        # Same camera arithmetic as _kernel_args; static geometry reductions and
-        # casts are already prepared, while the raster is always fresh.
-        origin, basis = perspective_camera_basis(camera["position"], camera["target"])
-        width, height = camera["width"], camera["height"]
-        tan_y = math.tan(math.radians(camera["fov_y_degrees"])/2.0)
-        tan_x = tan_y*width/height
-        normals = np.array([[0.,0.,1.], [1.,0.,tan_x], [-1.,0.,tan_x], [0.,1.,tan_y], [0.,-1.,tan_y]])
-        offsets = np.array([self.near,0.,0.,0.,0.])
-        return origin, basis, width, height, tan_x, tan_y, normals, offsets
-
-    def all_buffers(self, camera):
-        """Return (image, depth, covering face count, face IDs, barycentrics) over all faces."""
-        return _fast_kernel(self.vertices, self.faces, self.face_ids, *self._camera_parameters(camera))

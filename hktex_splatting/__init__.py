@@ -8,9 +8,9 @@ __version__ = '0.1.0'
 _EXPORTS = {
     'DirectTileRenderer': ('hktex_splatting.rendering.heat_kernel_splatting', 'DirectTileRenderer'),
     'TileSurface': ('hktex_splatting.rendering.heat_kernel_splatting', 'TileSurface'),
-    'LiveHeatField': ('hktex_splatting.modules.spectral_heat_field', 'LiveHeatField'),
-    'SourceState': ('hktex_splatting.modules.spectral_heat_field', 'SourceState'),
-    'ResidentDispatchGeometry': ('hktex_splatting.rendering.resident', 'ResidentDispatchGeometry'),
+    'LiveHeatField': ('hktex_splatting.modules.heat_field', 'LiveHeatField'),
+    'SourceState': ('hktex_splatting.modules.heat_field', 'SourceState'),
+    'ResidentDispatchGeometry': ('hktex_splatting.rendering.coefficient_topology', 'ResidentDispatchGeometry'),
 }
 __all__ = list(_EXPORTS)
 

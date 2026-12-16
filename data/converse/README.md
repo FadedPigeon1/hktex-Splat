@@ -69,12 +69,12 @@ by the renderer. The preprocessing command only runs when explicitly given both
 ```bash
 python -B -m hktex_splatting.prepare_assets --check
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse --verify-only --execute
+  --preset splat-128 --asset converse --verify-only --execute
 ```
 
 The CPU check verifies paths, required camera views and mesh checksum; it does
 not establish numerical compatibility of a supplied spectral archive. The GPU
-gate checks both methods with fresh rasterization, spectral-support HKS and
+gate checks both methods with fresh rasterization, footprint splatting and
 shared analytic GGX lighting. It does not train or perform ray tracing.
 Regenerated eigensystems may vary numerically across solver/software environments;
 use the recorded archive
@@ -82,5 +82,4 @@ and matching environment when exact historical numerical reproduction is needed.
 
 All asset files are ignored by Git. The guide, raw/prepared placeholders and
 `data/converse/cameras.json` remain source-controlled.
-For the main workflow, see the [HKS run guide](../../hktex_splatting/README.md)
-and [training protocol](../../docs/HKTEX_RESEARCH_TRAINING.md).
+For the main workflow, see the [HKS run guide](../../hktex_splatting/README.md).

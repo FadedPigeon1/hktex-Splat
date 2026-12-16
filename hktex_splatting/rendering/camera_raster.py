@@ -140,7 +140,7 @@ def _kernel_args(vertices, faces, face_ids, camera_position, camera_look_at,
 
 def rasterize_numba(vertices, faces, visible_face_ids, camera_position,
                     camera_look_at, image_width, image_height, fov_y):
-    """Rasterize with the same Numba kernel as the CPU BVH path."""
+    """Same rules as rasterize_visible_triangles, compiled with Numba."""
     from hktex_splatting.rendering.fast_raster import _fast_kernel
 
     return _fast_kernel(*_kernel_args(

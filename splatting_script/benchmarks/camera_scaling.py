@@ -46,22 +46,21 @@ def main(argv=None):
     parser.add_argument('--execute',action='store_true',help='run the sweep (otherwise print the validated plan); other options go to train_surface')
     args,extra=parser.parse_known_args(argv)
     # These belong to the sweep; reject overrides that would invalidate pairing.
-    forbidden=('--output','--resolution','--backend','--worker','--run-dir','--initial-state','--supervision','--visibility','--execute','--verify-only')
-    if any(arg.split('=')[0] in forbidden for arg in extra):parser.error('Sweep owns output, resolution, both backends, fresh camera policy and initialization')
+    forbidden=('--output','--resolution','--backend','--worker','--run-dir','--initial-state','--execute','--verify-only')
+    if any(arg.split('=')[0] in forbidden for arg in extra):parser.error('Sweep owns output, resolution, both backends and initialization')
     if len(set(args.resolutions))!=len(args.resolutions) or any(r<8 or r%8 for r in args.resolutions):
         parser.error('Use distinct positive resolutions divisible by 8')
     rows=[]
     for resolution in args.resolutions:
         output=args.output.resolve()/str(resolution)
         command=[sys.executable,'-B','-m','splatting_script.experiments.train_surface',
-            '--backend','both','--supervision','camera','--visibility','fresh',
-            '--resolution',str(resolution),'--output',str(output),*extra]
+            '--backend','both','--resolution',str(resolution),'--output',str(output),*extra]
         if args.execute:command.append('--execute')
         # Validate all worker flags before any GPU job is launched.
         preview=subprocess.run([x for x in command if x!='--execute'],cwd=ROOT,capture_output=True,text=True)
         if preview.returncode:parser.error(preview.stderr.strip())
         planned=json.loads(preview.stdout)
-        if (planned['supervision']!='camera' or planned['visibility']!='fresh' or planned['resolution']!=resolution or
+        if (planned['resolution']!=resolution or
                 {j['id'] for j in planned['jobs']}!={'native_verify','hybrid_verify','native_train','hybrid_train'} or
                 planned['initial_snapshot']!=str(output/'native_verify'/'initial.pt')):
             parser.error('Forwarded arguments changed the paired camera protocol')

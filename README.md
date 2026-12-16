@@ -16,25 +16,102 @@ Heat Kernel Textures (HKTex) are an intrinsic texture representation for triangu
 
 HKTex avoids UV seams, distortion, wasted atlas space, duplicated vertices, and uneven texel resolution. The representation can be fitted from an existing texture or from multi-view images and integrates with physically based rendering.
 
-> **Heat-Kernel Splatting extension:** Current HKS development combines
-> triangle-supported GPU tile splatting with separate analytic material lighting.
-> See the [HKS README](hktex_splatting/README.md) for what is implemented,
-> installation, short training commands and measured comparisons. The instructions
-> below describe original HKTex; its implementation remains in `hktex/`.
+## Heat-Kernel Splatting (this fork)
 
-With the HKS environment and matching assets already prepared, preview the current
-128×128 camera-training comparison from the repository root:
+This repository extends HKTex with **Heat-Kernel Splatting (HKS)**. Original HKTex
+finds the nearest kernels for every pixel. HKS works the other way round: each heat
+kernel is splatted onto the visible triangles inside its own footprint on the surface.
+The kernels, the mesh eigenbasis and the colour formula stay those of HKTex.
+
+| Step | Command | Status |
+| --- | --- | --- |
+| Fast HKS training, compared with original HKTex | `splatting_script.experiments.train_surface` | working |
+| Photos → 2DGS mesh → HKS | `splatting_script.reconstruction.photos_to_hks` | working on synthetic photos |
+| Relighting with learned colour and lighting | `train_surface --lighting precomputed` | working on synthetic scenes |
+
+![Lego trained from photos, held-out views](docs/images/lego_heldout.png)
+
+### How to run
+
+Run everything from the repository root. Every command below only **prints its plan**
+until you add `--execute`. Previews need no GPU; `--execute` needs an NVIDIA GPU
+(we used an A100 40 GB).
+
+**1. Install.** Follow the [HKS setup](hktex_splatting/README.md#setup), then
+`mamba activate hktex-hks`.
+
+**2. Train on a textured mesh: original HKTex against HKS**
+
+Meshes are not in the repository. Download the sneaker from the link in the
+[sneaker guide](data/converse/README.md), then:
 
 ```bash
+# Once: copy the mesh in, then compute its eigenbasis (GPU)
+python -B -m hktex_splatting.prepare_assets --mesh /path/to/converse__free.glb --execute
+python -B -m hktex_splatting.prepare_assets --precompute --execute
+
+# Check both methods without training
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse
+  --preset splat-128 --asset converse --verify-only --execute
+
+# Short test, then the full run
+python -B -m splatting_script.experiments.train_surface \
+  --preset splat-128 --asset converse --iterations 40 --kernels 1000 \
+  --execute --output experiments/sneaker_test
+python -B -m splatting_script.experiments.train_surface \
+  --preset splat-128 --asset converse --execute --output experiments/sneaker_full
 ```
 
-Add `--verify-only --execute` for correctness checks or `--execute` for the full
-5,000-update comparison. The preset uses fresh GPU rasterization, spectral-support
-HKS, original density/optimizer policies and shared analytic GGX lighting.
-It does not run the complete original Mitsuba experiment. See the
-[run guide](hktex_splatting/README.md#run) before starting a GPU job.
+Add `--backend hybrid` to train HKS only (`hybrid` is HKS, `native` is original HKTex).
+
+**3. Train from photos: photos → 2DGS mesh → HKS**
+
+This needs the [photo extras](hktex_splatting/README.md#3-optional-photo-reconstruction)
+and a folder of photos with known cameras in NeRF-synthetic format, such as the NeRF lego:
+
+```bash
+python -B -m splatting_script.reconstruction.photos_to_hks \
+  --images data/nerf_synthetic/lego --name my_lego --execute
+```
+
+Use a new `--name`: the repository already records the checksum of our own `lego` mesh, and
+a mesh you build yourself will not match it. If the run stops, the same command skips the
+finished stages. If it stopped during training, first delete `experiments/my_lego_recon_images`.
+Add `--view-dependence sh2` for colour that changes with the viewing angle.
+
+**4. Relight: learn colour and lighting, then test under new lighting**
+
+```bash
+L=experiments/teapot_lit
+python -B -m splatting_script.experiments.train_surface \
+  --preset splat-128 --asset teapot_recon --lighting precomputed \
+  --lit-datasets $L/day $L/sunset $L/night --relight-eval $L/overcast $L/golden_hour \
+  --learn-lighting on --lighting-sky-l2 1e-4 --albedo-l1 1e-1 \
+  --execute --output experiments/teapot_relight
+```
+
+This one does not run from a fresh clone: it needs our reconstructed teapot and its rendered
+lighting datasets, which are not in the repository. See
+[how they are made](splatting_script/README.md#relighting-learn-albedo-from-lit-presets).
+
+**Results.** Open `comparison.md` in the output folder first: it has time, PSNR and memory for
+both methods. Photo runs also save prediction and photo pairs in `hybrid_train/heldout_views/`,
+and relighting runs save images in `hybrid_train/relighting/`. Use a new `--output` each time.
+
+**On a Slurm cluster.** Use `--execute` only inside a GPU job, never on a login node. On TAMU
+Grace, for example:
+
+```bash
+srun --partition=gpu --gres=gpu:a100:1 --cpus-per-task=8 --mem=64G --time=02:00:00 --pty bash
+source splatting_script/stage_env.sh   # unpacks the environment on the node; sets $HKTEX_PY
+$HKTEX_PY -B -m splatting_script.experiments.train_surface --preset splat-128 --asset converse --execute
+```
+
+`stage_env.sh` reads a packed copy of the environment; set `HKTEX_ENV_TAR` to your own.
+
+More: the [HKS README](hktex_splatting/README.md) covers the method, results and limits, and the
+[command guide](splatting_script/README.md) covers every option.
+The rest of this page describes original HKTex, whose code in `hktex/` is the baseline.
 
 ## Highlights
 
@@ -46,9 +123,8 @@ It does not run the complete original Mitsuba experiment. See the
 
 ## Installation
 
-For the experimental HKS camera acceleration path and optional nvdiffrast CUDA
-dependency, see [fresh GPU camera training](docs/GPU_CAMERA_PIPELINE.md). Original
-HKTex installation and training remain available below.
+For HKS, including its nvdiffrast dependency, see the
+[HKS setup](hktex_splatting/README.md#setup). Original HKTex installation follows.
 
 The environments below target Python 3.11, Linux, and an NVIDIA GPU with a CUDA 12.9-compatible driver. [Mamba](https://mamba.readthedocs.io/) is recommended for environment management.
 
@@ -172,7 +248,7 @@ and quality comparisons, follow the [HKS guide](hktex_splatting/README.md#compar
 ├── splatting_script/        # Matched training, benchmarks and profiling
 ├── scripts/                 # Original preprocessing and benchmark utilities
 ├── data/                    # Local mesh, texture and spectral assets
-├── docs/                    # Architecture, protocols and recovery records
+├── docs/                    # README figures
 ├── optimisation.py          # Original HKTex experiment entry point
 └── interactive_*.py         # Interactive experiment helpers
 ```
@@ -193,6 +269,8 @@ If you use HKTex in your research, please cite:
 }
 ```
 
+For the work that HKS builds on, plus licences and model credits, see [CITATION.md](CITATION.md).
+
 ## Links
 
 - [arXiv Preprint](https://arxiv.org/abs/2609.07557)
@@ -203,3 +281,5 @@ If you use HKTex in your research, please cite:
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+Exception: the 2DGS code in `splatting_script/reconstruction/twodgs/` is for non-commercial research use only;
+see its [license](splatting_script/reconstruction/twodgs/LICENSE.md).

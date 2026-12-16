@@ -82,7 +82,7 @@ class DeviceCameraSurface:
     def _prepare_fused(self, bary, pixels):
         """Pack the same visibility buffers in one Triton pass."""
         import triton
-        from hktex_splatting.triton.heat_kernel_splatting import prepare_camera_surface
+        from hktex_splatting.triton.splat_kernels import prepare_camera_surface
 
         self.pixels = pixels.clone()
         ids, faces = self.ids, self.faces
