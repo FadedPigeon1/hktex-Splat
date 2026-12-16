@@ -2,7 +2,7 @@
 
 CameraSupervision rasterizes the fixed mesh, samples target RGB at visible
 pixels and optionally applies lighting. With lit image views (LitViews) and
-lighting mode 'precomputed', each batch also carries data['shading'], the
+lighting mode 'relight', each batch also carries data['shading'], the
 per-pixel shading multiplier gathered exactly like data['colour']. validation_subset preserves pixel
 locations when a correctness check uses only part of a frame.
 """
@@ -41,7 +41,7 @@ class CameraSupervision(torch.utils.data.IterableDataset):
         self.lighting = dict(lighting or {'mode': 'none'})
         self._lighting_normals = {}
         # Precomputed shading arrives per pixel with the image targets; no normals needed.
-        if self.lighting['mode'] not in ('none', 'precomputed'):
+        if self.lighting['mode'] not in ('none', 'relight'):
             corners = np.asarray(self.mesh.vertices)[np.asarray(self.mesh.faces)]
             normals = np.cross(corners[:, 1]-corners[:, 0], corners[:, 2]-corners[:, 0])
             self._face_normals = (normals/np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)).astype(np.float32)
@@ -54,8 +54,8 @@ class CameraSupervision(torch.utils.data.IterableDataset):
         self.image_views = image_views
         if image_views is not None:
             lit = hasattr(image_views, 'shading')
-            if lit and self.lighting['mode'] != 'precomputed':
-                raise ValueError('Lit image targets with shading require --lighting precomputed')
+            if lit and self.lighting['mode'] != 'relight':
+                raise ValueError('Lit image targets with shading require --lighting relight')
             if not lit and self.lighting['mode'] != 'none':
                 raise ValueError('Image targets already contain their lighting; use --lighting none')
             if image_views.resolution != resolution:
@@ -63,8 +63,8 @@ class CameraSupervision(torch.utils.data.IterableDataset):
             self.cameras = dict(image_views.cameras)
             self.views = tuple(image_views.names)
         else:
-            if self.lighting['mode'] == 'precomputed':
-                raise ValueError('Precomputed lighting requires lit image targets with per-pixel shading')
+            if self.lighting['mode'] == 'relight':
+                raise ValueError('Relight mode requires lit image targets with per-pixel shading')
             self.cameras = cameras(path=camera_path, resolution=resolution)
             self.views = views
         self._fixed_vertices = np.asarray(self.mesh.vertices).copy()
@@ -104,7 +104,7 @@ class CameraSupervision(torch.utils.data.IterableDataset):
     @torch.no_grad()
     def shade_target(self, batch, name):
         """Prepare fixed face normals/current view directions and shared lit targets."""
-        if self.lighting['mode'] in ('none', 'precomputed'):
+        if self.lighting['mode'] in ('none', 'relight'):
             if self.lighting.get('view_dependence'):
                 # Camera position minus surface point (normalised mesh space), as for lit modes.
                 colour = batch['colour']
@@ -151,7 +151,7 @@ class CameraSupervision(torch.utils.data.IterableDataset):
             batch = dict(pos=pos, face_id=fi, bary=bc, colour=colour,
                 _camera_ids=ids, _camera_bary=bary, _camera_pixels=pixels, _camera_device=True,
                 _camera_frame=dict(view=name, index=index, camera=self.cameras[name].copy()))
-            if self.lighting['mode'] == 'precomputed':
+            if self.lighting['mode'] == 'relight':
                 # Same pixel gather as the target colour, so rows stay aligned.
                 if self.lighting.get('learn'):
                     # Learned lighting: shade_batch forms basis @ current coefficients.

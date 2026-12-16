@@ -280,7 +280,7 @@ def check_identity(root, device):
                     surface_position=torch.randn(N, 3, device=device), surface_normal=F.normalize(torch.randn(N, 3, device=device), dim=-1),
                     light_visibility=(torch.rand(N, 2, device=device) > .3).float(), surface_view=torch.randn(N, 3, device=device))
         albedo = torch.rand(N, 3, device=device, requires_grad=True)
-        settings = dict(mode='precomputed', learn=True, material=material)
+        settings = dict(mode='relight', learn=True, material=material)
         results = []
         for (module, lighting), shade, ctx in ((built[0], shade_batch, contextlib.nullcontext()),
                                                (built[1], orig['orig_reference_mesh'].shade_batch, original_bound(orig))):

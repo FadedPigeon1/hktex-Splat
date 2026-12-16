@@ -27,7 +27,7 @@ The kernels, the mesh eigenbasis and the colour formula stay those of HKTex.
 | --- | --- | --- |
 | Fast HKS training, compared with original HKTex | `splatting_script.experiments.train_surface` | working |
 | Photos → 2DGS mesh → HKS | `splatting_script.reconstruction.photos_to_hks` | working on synthetic photos |
-| Relighting with learned colour and lighting | `train_surface --lighting precomputed` | working on synthetic scenes |
+| Relighting with learned colour and lighting | `train_surface --lighting relight` | working on synthetic scenes |
 
 ![Lego trained from photos, held-out views](docs/images/lego_heldout.png)
 
@@ -84,7 +84,7 @@ Add `--view-dependence sh2` for colour that changes with the viewing angle.
 ```bash
 L=experiments/teapot_lit
 python -B -m splatting_script.experiments.train_surface \
-  --preset splat-128 --asset teapot_recon --lighting precomputed \
+  --preset splat-128 --asset teapot_recon --lighting relight \
   --lit-datasets $L/day $L/sunset $L/night --relight-eval $L/overcast $L/golden_hour \
   --learn-lighting on --lighting-sky-l2 1e-4 --albedo-l1 1e-1 \
   --execute --output experiments/teapot_relight
@@ -97,17 +97,6 @@ lighting datasets, which are not in the repository. See
 **Results.** Open `comparison.md` in the output folder first: it has time, PSNR and memory for
 both methods. Photo runs also save prediction and photo pairs in `hybrid_train/heldout_views/`,
 and relighting runs save images in `hybrid_train/relighting/`. Use a new `--output` each time.
-
-**On a Slurm cluster.** Use `--execute` only inside a GPU job, never on a login node. On TAMU
-Grace, for example:
-
-```bash
-srun --partition=gpu --gres=gpu:a100:1 --cpus-per-task=8 --mem=64G --time=02:00:00 --pty bash
-source splatting_script/stage_env.sh   # unpacks the environment on the node; sets $HKTEX_PY
-$HKTEX_PY -B -m splatting_script.experiments.train_surface --preset splat-128 --asset converse --execute
-```
-
-`stage_env.sh` reads a packed copy of the environment; set `HKTEX_ENV_TAR` to your own.
 
 More: the [HKS README](hktex_splatting/README.md) covers the method, results and limits, and the
 [command guide](splatting_script/README.md) covers every option.

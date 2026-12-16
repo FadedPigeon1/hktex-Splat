@@ -94,9 +94,9 @@ inputs with fixed geometry, including first-order albedo gradients. `torch`
 retains the reference graph for other layouts or geometry/higher-order derivatives.
 Lighting is separate from the heat-kernel equations and top-30 reconstruction.
 
-### Precomputed lighting (relighting)
+### Relighting
 
-With the default diffuse material and fixed lighting, `--lighting precomputed` learns linear **albedo**. Each camera
+With the default diffuse material and fixed lighting, `--lighting relight` learns linear **albedo**. Each camera
 pixel is rendered as `albedo * S`, where `S` is a fixed per-pixel shading
 multiplier shipped with the lit dataset (sky transfer, shadows, lamps and 1/pi
 already included). `CameraSupervision` gathers `data['shading']` with exactly the
@@ -142,7 +142,7 @@ to preview. Start with 300 updates before requesting a longer run.
 ```bash
 S=experiments/teapot_lit_chrome
 python -Bu -m splatting_script.experiments.train_surface \
-  --preset splat-128 --asset teapot_recon --backend both --lighting precomputed \
+  --preset splat-128 --asset teapot_recon --backend both --lighting relight \
   --lit-datasets "$S/studio" --relight-eval "$S/day" "$S/overcast" \
   --albedo-eval "$S/albedo" --learn-lighting on --albedo-l1 0.1 \
   --material principled --material-channels roughness,metallic \

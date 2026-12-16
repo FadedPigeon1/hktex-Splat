@@ -185,7 +185,7 @@ def check_lambert_identity(original_root, device):
                         surface_normal=F.normalize(torch.randn(N, 3, device=device), dim=-1),
                         light_visibility=(torch.rand(N, 2, device=device) > .3).float())
         albedo = torch.rand(N, 3, device=device, requires_grad=True)
-        settings = dict(mode='precomputed', learn=True)
+        settings = dict(mode='relight', learn=True)
         results = []
         for (module, lighting), shade in ((modules[0], shade_batch), (modules[1], orig['orig_reference_mesh'].shade_batch)):
             module.activate(lighting)

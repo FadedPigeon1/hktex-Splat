@@ -16,7 +16,7 @@ training mesh covers more than the image does.
 
 LitViews loads relighting presets (linear radiance targets with a per-pixel
 shading multiplier, stored as .npy at the training resolution) for
---lighting precomputed; see its docstring for the folder contract.
+--lighting relight; see its docstring for the folder contract.
 """
 import json
 import math
