@@ -1,0 +1,206 @@
+{
+  "status": "complete",
+  "backend": "native",
+  "lighting": {
+    "mode": "precomputed",
+    "direction": [
+      0.3,
+      0.8,
+      0.6
+    ],
+    "ambient": 0.1,
+    "intensity": 3.0,
+    "roughness": 0.112565,
+    "specular": 0.04,
+    "backend": "auto",
+    "learn": true,
+    "learning_rate": 0.01,
+    "sky_l2_weight": 0.0,
+    "warmup": 0,
+    "albedo_l1_weight": 0.1,
+    "material": "principled",
+    "learn_material": true,
+    "learn_metallic": true,
+    "material_diffuse": "burley",
+    "material_learning_rate": 0.01,
+    "material_init": {
+      "roughness": 0.1,
+      "metallic": 0.9,
+      "specular": 0.96
+    },
+    "prt_transfer": "/scratch/user/franciscotorres2124/research/hktex/experiments/teapot_prt/transfer.npz",
+    "light_geometry": "true (frozen)",
+    "material_channels": [
+      "roughness",
+      "metallic"
+    ],
+    "material_source": "field raw channels (batch material_raw)",
+    "shading": {
+      "subpixel_rays": 16,
+      "interreflect": true
+    },
+    "env_map": {
+      "height": 64,
+      "width": 128,
+      "learning_rate": 0.01,
+      "smooth_weight": 0.001,
+      "l2_weight": 0.0,
+      "threshold": 0.001,
+      "eval_resolution": 128
+    }
+  },
+  "ray_traced": false,
+  "initial_identity": {
+    "model": "a50690a7cd3bca028defd8309cbbc6b68e4ad05e37ecdddc6ed0953ae3181248",
+    "rng": "7a583ecfac37b8250830ab1f74a4aaecd529fe2fdf0d4dfa8b2500fec657fdc9",
+    "sampler": "a51ad9ee4c1a460069eb1e05d3a1ed269248ccad439b710ccc2095ab03bd169f",
+    "evaluation": "4fc2797e4697a6d208e4b450c3990204280343ef625af30939c1962234de5da9"
+  },
+  "completed_updates": 0,
+  "approximation_accepted": false,
+  "gpu_operator_checks_passed": true,
+  "initialization": {
+    "policy": "shared-camera-initial-model",
+    "reference_snapshot": null,
+    "model_before_sha256": "a50690a7cd3bca028defd8309cbbc6b68e4ad05e37ecdddc6ed0953ae3181248",
+    "copied_fields": [],
+    "model_after_sha256": "a50690a7cd3bca028defd8309cbbc6b68e4ad05e37ecdddc6ed0953ae3181248"
+  },
+  "original_optimise_call_seconds": 4.860973729984835,
+  "memory": {
+    "allocated_bytes": 2976034816,
+    "reserved_bytes": 3019898880,
+    "scope": "Verification worker including gates; no training"
+  },
+  "final_kernel_count": 5000,
+  "kernel_count_trajectory": [],
+  "density_parameter_change_steps": [],
+  "density_parameter_replacement_steps": [],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "2241bdac08d692ae1fa66310af97c9ebb4d9b8b4a3a27ab6bf6966ee87d522a6",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "diagnostic_unvalidated": false,
+  "strict_render_gate_passed": true,
+  "diagnostic_render_variation_accepted": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        5
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        5000,
+        5
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": null,
+  "surface_optimization": null,
+  "supervision": "camera",
+  "raster_backend": "nvdiffrast",
+  "raster_near": 0.01,
+  "corner_evaluation": "shared",
+  "support_domain": "footprint",
+  "footprint_tau": 0.01,
+  "footprint_rgb_tol": 0.001,
+  "footprint_weight_floor": 0.0,
+  "footprint_rank_prune": false,
+  "allow_native_approximation": true,
+  "max_initial_psnr_drop_db": 0.5,
+  "device_visibility": false,
+  "batch_identity_scope": "camera metadata only; no per-step pixel fingerprint",
+  "raster_validation": {
+    "passed": true,
+    "interior_samples": 201,
+    "bary_max_abs": 1.1367979202425715e-07,
+    "scope": "32-square synthetic GPU setup check; raster edges are not bit-exact CPU coverage"
+  },
+  "hks_raster_io": null,
+  "visibility": "fresh",
+  "camera_geometry_builds": 0,
+  "camera_geometry_hits": 0,
+  "camera_workload": null,
+  "occupancy_stats": null,
+  "camera_selector_stats": null,
+  "target_sampling": "gpu",
+  "target_texture_validation": {
+    "passed": true,
+    "exact": true,
+    "materials": 1,
+    "device": "cuda:0",
+    "scope": "Setup nearest-texel lookup check; UV interpolation remains the original NumPy einsum"
+  },
+  "target_texture_device_bytes": 1120992,
+  "target_timing_scope": "Host UV/target preparation and GPU enqueue; CUDA completion is covered by synchronized training/worker times",
+  "camera_data_stats": {
+    "frames": 1,
+    "raster_seconds": 0.0020095559302717447,
+    "target_seconds": 0.024439376080408692,
+    "raster_calls": 1,
+    "visibility_hits": 0,
+    "visibility_invalidations": 0,
+    "visibility_bytes": 0
+  },
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 6.248269262025133,
+    "seed_and_mesh_data_setup": 0.03647971199825406,
+    "sampler_cache_setup": 0.5130988049786538,
+    "trainer_model_and_spectral_setup": 1.8282422840129584,
+    "controls_provenance_and_final_gpu_wait": 15.143590724794194
+  },
+  "loop_before_receipt_seconds": 0.040550898062065244,
+  "initial_receipt_and_gates_seconds": 4.820147691993043,
+  "density_policy": "original",
+  "optimizer_policy": "original",
+  "density_configuration": [],
+  "density_events": [],
+  "training_plots": false,
+  "scope": "Camera rasterization (policy fresh), target lookup, image-space forward/backward, adaptive density and optimization. Complete worker includes setup/evaluation/saving; first frame and initial gates precede training interval. Principled material with a base colour field. Per-pixel overrides: roughness, metallic (field raw channels (batch material_raw)). Per training preset environment map and lights (light directions/positions fixed at the truth, shadows traced once). Direct lights: exact GGX/Smith/Schlick; sky: PRT diffuse + split-sum glossy approximation (prefiltered sky, Karis DFG, Lagarde specular occlusion). Held-out presets are rendered with the learned material under their TRUE lighting; scalar-aligned and unaligned.",
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 30.472682256018743
+}

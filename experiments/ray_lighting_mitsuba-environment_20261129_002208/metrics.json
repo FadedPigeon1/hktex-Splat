@@ -1,0 +1,273 @@
+{
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "protocol": {
+    "config": "/scratch/user/franciscotorres2124/research/hktex/configs/multiview_hktex_knn_ray_small.yaml",
+    "renderer_config": "/scratch/user/franciscotorres2124/research/hktex/configs/render_ray.yaml",
+    "mesh": "/scratch/user/franciscotorres2124/research/hktex/data/converse/prepared/converse__free.glb",
+    "cameras": "/scratch/user/franciscotorres2124/research/hktex/data/converse/cameras.json",
+    "resolution": 128,
+    "kernels": 1000,
+    "iterations": 32,
+    "batch_rays": 128,
+    "eval_every": 32,
+    "eval_batch_rays": 256,
+    "profile_start": 0,
+    "profile_steps": 0,
+    "target_spp": 16,
+    "target_psnr": 20.0,
+    "hks_lighting": "mitsuba-environment",
+    "timing_only": false,
+    "independent_density": true,
+    "boundary_stop": true,
+    "near": 0.01,
+    "seed": 0,
+    "output": "experiments/ray_lighting_mitsuba-environment_20261129_002208",
+    "execute": true
+  },
+  "setup_seconds": 67.41575165302493,
+  "hks_setup_seconds": 4.345843956049066,
+  "native_training_spp": 8,
+  "learning_rate_schedule": [
+    {
+      "optimizer": "Adam",
+      "scheduler": "StepLR",
+      "parameter": "step_size",
+      "original_epochs": 15,
+      "benchmark_updates": 8
+    },
+    {
+      "optimizer": "GeodesicOpt",
+      "scheduler": "CosineAnnealingLR",
+      "parameter": "T_max",
+      "original_epochs": 60,
+      "benchmark_updates": 32
+    }
+  ],
+  "initial_state_sha256": "3217c8c7d524dc04e9f216e85521cf76c48e70b3eb6c96c6b5af9328e8a6a53f",
+  "shared_targets_sha256": "d3db7ad5b9ec82abe22cfe7613259aeea7f5bc4359a3351c936c9e19da178d97",
+  "frames": [
+    {
+      "view": "top",
+      "pixels": 2834,
+      "raster_only": 4,
+      "aligned_pixels": 2495,
+      "excluded_from_quality": 339,
+      "matching_faces": 2495,
+      "matching_positions": 2514,
+      "max_hit_position_difference": 3.2186508178710938e-06,
+      "max_projection_error": 0.00647348165512085,
+      "sampled_pixels": 1024,
+      "pool_pixels": 2495
+    },
+    {
+      "view": "side",
+      "pixels": 3719,
+      "raster_only": 3,
+      "aligned_pixels": 3422,
+      "excluded_from_quality": 297,
+      "matching_faces": 3422,
+      "matching_positions": 3443,
+      "max_hit_position_difference": 1.3262033462524414e-06,
+      "max_projection_error": 0.02193927764892578,
+      "sampled_pixels": 1024,
+      "pool_pixels": 3422
+    },
+    {
+      "view": "three_quarter",
+      "pixels": 2286,
+      "raster_only": 2,
+      "aligned_pixels": 1987,
+      "excluded_from_quality": 299,
+      "matching_faces": 1987,
+      "matching_positions": 2003,
+      "max_hit_position_difference": 1.1920928955078125e-06,
+      "max_projection_error": 0.0063970088958740234,
+      "sampled_pixels": 1024,
+      "pool_pixels": 1987
+    },
+    {
+      "view": "logo_closeup",
+      "pixels": 15253,
+      "raster_only": 3,
+      "aligned_pixels": 14965,
+      "excluded_from_quality": 288,
+      "matching_faces": 14965,
+      "matching_positions": 15037,
+      "max_hit_position_difference": 5.066394805908203e-07,
+      "max_projection_error": 0.004330649971961975,
+      "sampled_pixels": 1024,
+      "pool_pixels": 14965
+    },
+    {
+      "view": "heldout_left",
+      "pixels": 3605,
+      "raster_only": 0,
+      "aligned_pixels": 3317,
+      "excluded_from_quality": 288,
+      "matching_faces": 3317,
+      "matching_positions": 3335,
+      "max_hit_position_difference": 4.306435585021973e-06,
+      "max_projection_error": 0.0025005340576171875,
+      "sampled_pixels": 3317
+    },
+    {
+      "view": "heldout_right",
+      "pixels": 1861,
+      "raster_only": 4,
+      "aligned_pixels": 1603,
+      "excluded_from_quality": 258,
+      "matching_faces": 1603,
+      "matching_positions": 1615,
+      "max_hit_position_difference": 1.817941665649414e-06,
+      "max_projection_error": 0.003063201904296875,
+      "sampled_pixels": 1603
+    }
+  ],
+  "methods": {
+    "Original Mitsuba HKTex": [
+      {
+        "update": 0,
+        "training_seconds": 0.5480190850212239,
+        "evaluation_seconds": 49.86106986395316,
+        "psnr_db": 6.838145218505675,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 7.350387890048589,
+            "pixels": 3317,
+            "forward_seconds": 48.44812743499642
+          },
+          "heldout_right": {
+            "psnr_db": 5.938317533554356,
+            "pixels": 1603,
+            "forward_seconds": 1.412598947994411
+          }
+        },
+        "learning_rates": [
+          [
+            0.0001067453761784297,
+            0.03658015956011073,
+            0.03325399890195156,
+            0.001705226713736722,
+            0.0012038097324277243,
+            0.0013574248979229993
+          ],
+          [
+            0.06296966780159097
+          ]
+        ]
+      },
+      {
+        "update": 32,
+        "training_seconds": 22.404090516036376,
+        "evaluation_seconds": 53.91650632198434,
+        "psnr_db": 7.512296236195015,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 8.09353566556233,
+            "pixels": 3317,
+            "forward_seconds": 2.642934161995072
+          },
+          "heldout_right": {
+            "psnr_db": 6.511328881984911,
+            "pixels": 1603,
+            "forward_seconds": 1.4058979700203054
+          }
+        },
+        "learning_rates": [
+          [
+            6.671586011151856e-06,
+            0.0022862599725069206,
+            0.0020783749313719726,
+            0.00010657666960854513,
+            7.523810827673277e-05,
+            8.483905612018745e-05
+          ],
+          [
+            1e-07
+          ]
+        ],
+        "torch_peak_memory": {
+          "allocated_bytes": 5319004160,
+          "reserved_bytes": 5341446144
+        }
+      }
+    ],
+    "Lit HKS": [
+      {
+        "update": 0,
+        "training_seconds": 3.471301170065999e-05,
+        "evaluation_seconds": 3.581208963005338,
+        "psnr_db": 6.861860582008159,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 7.348775400489629,
+            "pixels": 3317,
+            "forward_seconds": 3.5214526139898226
+          },
+          "heldout_right": {
+            "psnr_db": 6.000172475012516,
+            "pixels": 1603,
+            "forward_seconds": 0.059542802977375686
+          }
+        },
+        "learning_rates": [
+          [
+            0.0001067453761784297,
+            0.03658015956011073,
+            0.03325399890195156,
+            0.001705226713736722,
+            0.0012038097324277243,
+            0.0013574248979229993
+          ],
+          [
+            0.06296966780159097
+          ]
+        ]
+      },
+      {
+        "update": 32,
+        "training_seconds": 0.6068311419803649,
+        "evaluation_seconds": 3.5993611410376616,
+        "psnr_db": 7.57741345077722,
+        "kernels": 1000,
+        "density_events": [],
+        "views": {
+          "heldout_left": {
+            "psnr_db": 8.132683059159202,
+            "pixels": 3317,
+            "forward_seconds": 0.006915572972502559
+          },
+          "heldout_right": {
+            "psnr_db": 6.614050458698186,
+            "pixels": 1603,
+            "forward_seconds": 0.005679371999576688
+          }
+        },
+        "learning_rates": [
+          [
+            6.671586011151856e-06,
+            0.0022862599725069206,
+            0.0020783749313719726,
+            0.00010657666960854513,
+            7.523810827673277e-05,
+            8.483905612018745e-05
+          ],
+          [
+            1e-07
+          ]
+        ],
+        "torch_peak_memory": {
+          "allocated_bytes": 4060684288,
+          "reserved_bytes": 5995757568
+        }
+      }
+    ]
+  },
+  "profiles": {}
+}

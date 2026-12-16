@@ -1,0 +1,120 @@
+{
+  "scope": "Actual piggy mesh GPU raster/shader smoke only; no heat-kernel field, eigensystem, training, scene reflections or performance claim",
+  "asset": "data/converse/raw/piggy_bank.glb",
+  "asset_sha256": "3a3007dfdaddf9c3879a0fc9f3fb8296daec7ab06218c76e5f086c46eb41b091",
+  "cuda_available": true,
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "source_materials": {
+    "pigskin": {
+      "baseColorFactor": [
+        0.8,
+        0.29713,
+        0.312935,
+        1.0
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 0.112565
+    },
+    "Black": {
+      "baseColorFactor": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 0.0
+    }
+  },
+  "vertices": 31123,
+  "triangles": 45238,
+  "normalization": {
+    "center": [
+      -0.07651472091674805,
+      0.20625603199005127,
+      0.0
+    ],
+    "scale": 0.36539619527643347
+  },
+  "mesh_bounds": [
+    [
+      -1.0,
+      -0.7074870038498852,
+      -0.643856483404514
+    ],
+    [
+      1.0,
+      0.7074870038498852,
+      0.643856483404514
+    ]
+  ],
+  "production_loader": {
+    "passed": true,
+    "vertices": 22639,
+    "faces": 45238,
+    "has_uv": true
+  },
+  "raster_validation": {
+    "passed": true,
+    "interior_samples": 201,
+    "bary_max_abs": 1.1367979202425715e-07,
+    "scope": "32-square synthetic GPU setup check; raster edges are not bit-exact CPU coverage"
+  },
+  "views": [
+    {
+      "camera": {
+        "position": [
+          2.4,
+          1.3,
+          3.1
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "width": 64,
+        "height": 64,
+        "fov_y_degrees": 40.0
+      },
+      "pixels": 886,
+      "finite_rgb": true,
+      "finite_material_vjp": true,
+      "nonzero_material_vjp": true,
+      "relighting_changes_output": true,
+      "max_linear_rgb": 37.92826461791992,
+      "min_linear_rgb": 8.66361824591877e-06,
+      "png": "view_0.png"
+    },
+    {
+      "camera": {
+        "position": [
+          -2.4,
+          1.0,
+          3.1
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "width": 64,
+        "height": 64,
+        "fov_y_degrees": 40.0
+      },
+      "pixels": 950,
+      "finite_rgb": true,
+      "finite_material_vjp": true,
+      "nonzero_material_vjp": true,
+      "relighting_changes_output": true,
+      "max_linear_rgb": 1.6763203144073486,
+      "min_linear_rgb": 0.02971300296485424,
+      "png": "view_1.png"
+    }
+  ],
+  "status": "PASSED_MESH_SHADER_ONLY",
+  "asset_unchanged": true,
+  "peak_allocated_bytes": 4506624,
+  "peak_reserved_bytes": 27262976,
+  "production_training_ready": false
+}

@@ -1,0 +1,1422 @@
+{
+  "status": "APPROXIMATE_COMPLETE",
+  "backend": "hybrid",
+  "lighting": {
+    "mode": "ggx",
+    "direction": [
+      0.3,
+      0.8,
+      0.6
+    ],
+    "ambient": 0.1,
+    "intensity": 3.0,
+    "roughness": 0.112565,
+    "specular": 0.04,
+    "backend": "auto"
+  },
+  "ray_traced": false,
+  "initial_identity": {
+    "model": "96cee069978ee7e2355989be251f9c795575305170d4c09fed16bf2e3b309d28",
+    "rng": "95ebab9c10de2c0885cadf01c7f213c8fcddb4f65fc55dac17993cd0f9a09a2f",
+    "sampler": "a51ad9ee4c1a460069eb1e05d3a1ed269248ccad439b710ccc2095ab03bd169f",
+    "evaluation": "f5bb05aa4e0d53bcabfad688ce400121367a1a28b8d439ae4f0480282c6033e2"
+  },
+  "completed_updates": 120,
+  "approximation_accepted": true,
+  "gpu_operator_checks_passed": true,
+  "initialization": {
+    "policy": "shared-camera-initial-model",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/teapot_profile_tau1e-2_floor0/hybrid_verify/initial.pt",
+    "model_before_sha256": "96cee069978ee7e2355989be251f9c795575305170d4c09fed16bf2e3b309d28",
+    "copied_fields": [],
+    "model_after_sha256": "96cee069978ee7e2355989be251f9c795575305170d4c09fed16bf2e3b309d28"
+  },
+  "original_optimise_call_seconds": 212.17427997803316,
+  "memory": {
+    "allocated_bytes": 759648768,
+    "reserved_bytes": 1516240896,
+    "scope": "Training after initial gates, before held-out evaluation/forward latency; PyTorch allocator only"
+  },
+  "final_kernel_count": 5000,
+  "kernel_count_trajectory": [
+    {
+      "step": 0,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 1,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 2,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 3,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 4,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 5,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 6,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 7,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 8,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 9,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 10,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 11,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 12,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 13,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 14,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 15,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 16,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 17,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 18,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 19,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 20,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 21,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 22,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 23,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 24,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 25,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 26,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 27,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 28,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 29,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 30,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 31,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 32,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 33,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 34,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 35,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 36,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 37,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 38,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 39,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 40,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 41,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 42,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 43,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 44,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 45,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 46,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 47,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 48,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 49,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 50,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 51,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 52,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 53,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 54,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 55,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 56,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 57,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 58,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 59,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 60,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 61,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 62,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 63,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 64,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 65,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 66,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 67,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 68,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 69,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 70,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 71,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 72,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 73,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 74,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 75,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 76,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 77,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 78,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 79,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 80,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 81,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 82,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 83,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 84,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 85,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 86,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 87,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 88,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 89,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 90,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 91,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 92,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 93,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 94,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 95,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 96,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 97,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 98,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 99,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 100,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 101,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 102,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 103,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 104,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 105,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 106,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 107,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 108,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 109,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 110,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 111,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 112,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 113,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 114,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 115,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 116,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 117,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 118,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 119,
+      "before": 5000,
+      "after": 5000
+    }
+  ],
+  "density_parameter_change_steps": [],
+  "density_parameter_replacement_steps": [],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "a4225e9401e1108ac79f58f8658f84acebe75859ae1f67f0cea23235c93ca8ac",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "diagnostic_unvalidated": false,
+  "strict_render_gate_passed": false,
+  "diagnostic_render_variation_accepted": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": {
+    "start": 40,
+    "requested_steps": 60,
+    "stages": {
+      "camera_raster::project": {
+        "calls": 60,
+        "wall_seconds": 0.014169951900839806
+      },
+      "camera_raster::rasterize": {
+        "calls": 60,
+        "wall_seconds": 0.017741688061505556
+      },
+      "camera_raster::decode": {
+        "calls": 60,
+        "wall_seconds": 0.004180636024102569
+      },
+      "camera_raster::fixed_mesh_check": {
+        "calls": 60,
+        "wall_seconds": 0.009992911713197827
+      },
+      "camera_rasterization": {
+        "calls": 60,
+        "wall_seconds": 0.050827761413529515
+      },
+      "camera_target_lookup": {
+        "calls": 60,
+        "wall_seconds": 0.037145521491765976
+      },
+      "camera_target_lighting": {
+        "calls": 60,
+        "wall_seconds": 0.012180354911834002
+      },
+      "prepare_knn": {
+        "calls": 60,
+        "wall_seconds": 0.02517736074514687
+      },
+      "prepare_batch": {
+        "calls": 60,
+        "wall_seconds": 0.003805970773100853
+      },
+      "sample_geometry": {
+        "calls": 60,
+        "wall_seconds": 0.056931904749944806
+      },
+      "renderer_preparation": {
+        "calls": 60,
+        "wall_seconds": 0.015554544515907764
+      },
+      "spectral::source_state": {
+        "calls": 60,
+        "wall_seconds": 0.028587446780875325
+      },
+      "selector::footprint_kernel_triangles": {
+        "calls": 60,
+        "wall_seconds": 0.08260994800366461
+      },
+      "selector::footprint_triangle_csr": {
+        "calls": 60,
+        "wall_seconds": 0.016549710417166352
+      },
+      "support::triangle_support": {
+        "calls": 60,
+        "wall_seconds": 0.10860069119371474
+      },
+      "spectral::triangle_coefficients": {
+        "calls": 60,
+        "wall_seconds": 0.33461765944957733
+      },
+      "support::kernel_triangle_tile_queue": {
+        "calls": 60,
+        "wall_seconds": 0.04483628086745739
+      },
+      "support::splat_forward": {
+        "calls": 60,
+        "wall_seconds": 0.10154773970134556
+      },
+      "material_lighting": {
+        "calls": 60,
+        "wall_seconds": 0.007762075401842594
+      },
+      "forward_knn": {
+        "calls": 60,
+        "wall_seconds": 0.7310138139873743
+      },
+      "compute_loss": {
+        "calls": 60,
+        "wall_seconds": 0.0060048773884773254
+      },
+      "density/0/pre_backward_step": {
+        "calls": 60,
+        "wall_seconds": 0.0028844461776316166
+      },
+      "density/1/pre_backward_step": {
+        "calls": 60,
+        "wall_seconds": 0.0017721205949783325
+      },
+      "backward::triangle_coefficients": {
+        "calls": 60,
+        "wall_seconds": 0.10027280496433377
+      },
+      "backward::spectral_source": {
+        "calls": 60,
+        "wall_seconds": 0.008065362693741918
+      },
+      "backward": {
+        "calls": 60,
+        "wall_seconds": 0.2113662592601031
+      },
+      "density/0/post_backward_step": {
+        "calls": 60,
+        "wall_seconds": 0.002905282424762845
+      },
+      "density/1/post_backward_step": {
+        "calls": 60,
+        "wall_seconds": 0.001972548896446824
+      },
+      "optimizer/0": {
+        "calls": 60,
+        "wall_seconds": 0.05385964410379529
+      },
+      "optimizer/1": {
+        "calls": 60,
+        "wall_seconds": 0.06385888392105699
+      },
+      "reset_knn": {
+        "calls": 60,
+        "wall_seconds": 0.00429773866198957
+      }
+    },
+    "sample_reuse": [
+      {
+        "step": 40,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 41,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 42,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 43,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 44,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 45,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 46,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 47,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 48,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 49,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 50,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 51,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 52,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 53,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 54,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 55,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 56,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 57,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 58,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 59,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 60,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 61,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 62,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 63,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 64,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 65,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 66,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 67,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 68,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 69,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 70,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 71,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 72,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 73,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 74,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 75,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 76,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 77,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 78,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 79,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 80,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 81,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 82,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 83,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 84,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 85,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 86,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 87,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 88,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 89,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 90,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 91,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 92,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 93,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 94,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 95,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      },
+      {
+        "step": 96,
+        "samples": 3192,
+        "unique_triangles": 2644,
+        "singleton_triangles": 2178,
+        "samples_per_triangle": 1.2072617246596067
+      },
+      {
+        "step": 97,
+        "samples": 4939,
+        "unique_triangles": 3440,
+        "singleton_triangles": 2404,
+        "samples_per_triangle": 1.4357558139534883
+      },
+      {
+        "step": 98,
+        "samples": 3111,
+        "unique_triangles": 2553,
+        "singleton_triangles": 2104,
+        "samples_per_triangle": 1.2185663924794359
+      },
+      {
+        "step": 99,
+        "samples": 5488,
+        "unique_triangles": 3340,
+        "singleton_triangles": 2084,
+        "samples_per_triangle": 1.6431137724550897
+      }
+    ],
+    "scope": "Synchronized inclusive wall times; nested stages overlap. Do not sum rows. First prepare_knn receipt/setup is excluded. Sampling and scheduler calls are not separately timed. Diagnostic overhead is included in whole-run times; use a separate unprofiled run for performance."
+  },
+  "surface_optimization": {
+    "association": "kernel_footprint_splat",
+    "footprint_tau": 0.01,
+    "support_hops": 16,
+    "approximate": true,
+    "support_rebuild": "every_forward",
+    "fixed_connectivity_reused": true
+  },
+  "supervision": "camera",
+  "raster_backend": "nvdiffrast",
+  "raster_near": 0.01,
+  "support_pruning": "none",
+  "corner_evaluation": "parallel",
+  "association_cache": "none",
+  "occupancy_threshold": 0,
+  "support_domain": "footprint",
+  "footprint_tau": 0.01,
+  "footprint_rgb_tol": 0.001,
+  "footprint_weight_floor": 0.0,
+  "surface_support_hops": 16,
+  "allow_native_approximation": true,
+  "max_initial_psnr_drop_db": 0.5,
+  "device_visibility": true,
+  "batch_identity_scope": "camera metadata only; no per-step pixel fingerprint",
+  "raster_validation": {
+    "passed": true,
+    "interior_samples": 201,
+    "bary_max_abs": 1.1367979202425715e-07,
+    "scope": "32-square synthetic GPU setup check; raster edges are not bit-exact CPU coverage"
+  },
+  "hks_raster_io": "fused",
+  "visibility": "fresh",
+  "camera_geometry_builds": 0,
+  "camera_geometry_hits": 0,
+  "camera_workload": {
+    "visible_pixels": 5488,
+    "visible_triangles": 3340,
+    "pixels_per_triangle": 1.6431137724550897,
+    "screen_tiles": 256,
+    "scope": "Most recent HKS camera frame; not a whole-run average"
+  },
+  "occupancy_stats": null,
+  "camera_selector_stats": {
+    "backend": "kernel_footprint",
+    "approximate": true,
+    "source_count": 5000,
+    "retained_pairs": 1200514,
+    "visible_faces": 3340,
+    "weight_floor": 0.0,
+    "maximum_face_support": 516,
+    "footprint_radius": 0.15174267998799962,
+    "footprint_tau": 0.01,
+    "dynamic_topology_policy": "fresh_kernel_footprint_each_forward",
+    "support_engine": "kernel_footprint_triangle_balls",
+    "influence_bound": "Gaussian attenuation < tau outside each footprint; no KNN rank cutoff"
+  },
+  "target_sampling": "gpu",
+  "target_texture_validation": {
+    "passed": true,
+    "exact": true,
+    "materials": 1,
+    "device": "cuda:0",
+    "scope": "Setup nearest-texel lookup check; UV interpolation remains the original NumPy einsum",
+    "device_interpolation": {
+      "passed": true,
+      "exact": true,
+      "samples": 1024,
+      "scope": "First bounded device frame sample; not an exhaustive texel-boundary proof"
+    }
+  },
+  "target_texture_device_bytes": 4231920,
+  "target_timing_scope": "Host UV/target preparation and GPU enqueue; CUDA completion is covered by synchronized training/worker times",
+  "camera_data_stats": {
+    "frames": 120,
+    "raster_seconds": 0.22154774563387036,
+    "target_seconds": 0.7726225014775991,
+    "raster_calls": 120,
+    "visibility_hits": 0,
+    "visibility_invalidations": 0,
+    "visibility_bytes": 0
+  },
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 279.3961974240374,
+    "seed_and_mesh_data_setup": 1.41388498689048,
+    "sampler_cache_setup": 10.05660498002544,
+    "trainer_model_and_spectral_setup": 59.182882726192474,
+    "controls_provenance_and_final_gpu_wait": 2.189592468785122
+  },
+  "loop_before_receipt_seconds": 3.811416953103617,
+  "initial_receipt_and_gates_seconds": 201.46569875604473,
+  "density_policy": "original",
+  "optimizer_policy": "original",
+  "density_configuration": [],
+  "density_events": [],
+  "training_plots": false,
+  "scope": "Camera rasterization (policy fresh), target lookup, image-space forward/backward, adaptive density and optimization. Complete worker includes setup/evaluation/saving; first frame and initial gates precede training interval. Shared analytic ggx lighting; linear radiance, known lights, no shadows or indirect light. Not ray traced.",
+  "training_interval_seconds": 6.897082349983975,
+  "loop_setup_and_initial_gates_seconds": 205.27719870698638,
+  "final_loss": 0.013720441609621048,
+  "batch_sequence_sha256": "a6316f603ba037ae67d0d402e48505e54d82ea8107eebed587c0c8eca3bd9654",
+  "final_model_sha256": "1fcee58879d8432cc31af35a5499b72985523b3e0dc32ca97d2b8db767028ed9",
+  "final_checkpoint_sha256": "f1deb7042b0399a9292913af03a70a58f897b5f436cdfe27a59b78ca3d0c8caf",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.00850320666976841,
+      "psnr_db": 20.704172653019945,
+      "exact_match": false,
+      "per_view": {
+        "heldout_left": {
+          "mse": 0.005452140234410763,
+          "psnr_db": 22.634329822123608,
+          "pixels": 4867,
+          "values": 14601
+        },
+        "heldout_right": {
+          "mse": 0.013695353642106056,
+          "psnr_db": 18.634267488914166,
+          "pixels": 2860,
+          "values": 8580
+        }
+      },
+      "scope": "Foreground-sample-weighted MSE across recorded held-out views of the same mesh; linear radiance; PSNR reference peak=1",
+      "reference_peak": 1.0
+    },
+    "trained_backend": {
+      "mse": 0.00816160707927491,
+      "psnr_db": 20.88224317111176,
+      "exact_match": false,
+      "per_view": {
+        "heldout_left": {
+          "mse": 0.005192247685045004,
+          "psnr_db": 22.846445986262932,
+          "pixels": 4867,
+          "values": 14601
+        },
+        "heldout_right": {
+          "mse": 0.013214709237217903,
+          "psnr_db": 18.789423881933402,
+          "pixels": 2860,
+          "values": 8580
+        }
+      },
+      "scope": "Foreground-sample-weighted MSE across recorded held-out views of the same mesh; linear radiance; PSNR reference peak=1",
+      "reference_peak": 1.0
+    }
+  },
+  "forward_only_latency": {
+    "median_seconds": 0.011735806008800864,
+    "samples_seconds": [
+      0.011915289098396897,
+      0.011726213153451681,
+      0.011735806008800864,
+      0.01183404098264873,
+      0.011723279021680355
+    ],
+    "warmup_calls": 1,
+    "profiled": false,
+    "scope": "Held-out camera/sample visibility fixed; fresh source preparation, support, coefficients, material RGB and ggx shading; excludes raster/target/loss/backward"
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 571.7007756291423
+}

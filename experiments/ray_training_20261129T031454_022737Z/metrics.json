@@ -1,0 +1,84 @@
+{
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "protocol": {
+    "config": "/scratch/user/franciscotorres2124/research/hktex/configs/multiview_hktex_knn_ray_small.yaml",
+    "renderer_config": "/scratch/user/franciscotorres2124/research/hktex/configs/render_ray.yaml",
+    "mesh": "/scratch/user/franciscotorres2124/research/hktex/data/converse/prepared/converse__free.glb",
+    "cameras": "/scratch/user/franciscotorres2124/research/hktex/data/converse/cameras.json",
+    "resolution": 64,
+    "kernels": 1000,
+    "iterations": 8,
+    "batch_rays": 128,
+    "eval_every": 4,
+    "target_spp": 32,
+    "target_psnr": 20.0,
+    "timing_only": true,
+    "near": 0.01,
+    "seed": 0,
+    "output": "/scratch/user/franciscotorres2124/research/hktex/experiments/ray_training_20261129T031454_022737Z",
+    "execute": true
+  },
+  "setup_seconds": 57.237858639040496,
+  "hks_setup_seconds": 4.366421676997561,
+  "native_training_spp": 8,
+  "initial_state_sha256": "3217c8c7d524dc04e9f216e85521cf76c48e70b3eb6c96c6b5af9328e8a6a53f",
+  "shared_targets_sha256": "7bc45821e21a9cd360e8d6a2c03c014b8f37289729a20a5bc1ec6de48bfd9af1",
+  "frames": [
+    {
+      "view": "top",
+      "pixels": 709,
+      "raster_only": 1,
+      "matching_faces": 530,
+      "matching_positions": 533,
+      "max_hit_position_difference": 0.4116968810558319,
+      "max_projection_error": 0.009112834930419922,
+      "sampled_pixels": 128
+    },
+    {
+      "view": "side",
+      "pixels": 931,
+      "raster_only": 2,
+      "matching_faces": 773,
+      "matching_positions": 776,
+      "max_hit_position_difference": 0.0364006906747818,
+      "max_projection_error": 0.006438851356506348,
+      "sampled_pixels": 128
+    },
+    {
+      "view": "three_quarter",
+      "pixels": 568,
+      "raster_only": 2,
+      "matching_faces": 417,
+      "matching_positions": 421,
+      "max_hit_position_difference": 0.011317044496536255,
+      "max_projection_error": 0.004282832145690918,
+      "sampled_pixels": 128
+    },
+    {
+      "view": "logo_closeup",
+      "pixels": 3819,
+      "raster_only": 0,
+      "matching_faces": 3678,
+      "matching_positions": 3693,
+      "max_hit_position_difference": 0.0021238327026367188,
+      "max_projection_error": 0.0016597583889961243,
+      "sampled_pixels": 128
+    }
+  ],
+  "methods": {
+    "Original Mitsuba HKTex": [
+      {
+        "update": 8,
+        "training_seconds": 63.30812523100758,
+        "kernels": 1000
+      }
+    ],
+    "Lit HKS": [
+      {
+        "update": 8,
+        "training_seconds": 18.65083366399631,
+        "kernels": 1000
+      }
+    ]
+  }
+}

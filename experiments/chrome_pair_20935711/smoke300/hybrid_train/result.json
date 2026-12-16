@@ -1,0 +1,3001 @@
+{
+  "status": "complete",
+  "backend": "hybrid",
+  "lighting": {
+    "mode": "precomputed",
+    "direction": [
+      0.3,
+      0.8,
+      0.6
+    ],
+    "ambient": 0.1,
+    "intensity": 3.0,
+    "roughness": 0.112565,
+    "specular": 0.04,
+    "backend": "auto",
+    "learn": true,
+    "learning_rate": 0.01,
+    "sky_l2_weight": 0.0,
+    "warmup": 0,
+    "albedo_l1_weight": 0.1,
+    "material": "principled",
+    "learn_material": true,
+    "learn_metallic": true,
+    "material_diffuse": "burley",
+    "material_learning_rate": 0.01,
+    "material_init": {
+      "roughness": 0.1,
+      "metallic": 0.9,
+      "specular": 0.96
+    },
+    "prt_transfer": "/scratch/user/franciscotorres2124/research/hktex/experiments/teapot_prt/transfer.npz",
+    "light_geometry": "true (frozen)",
+    "material_channels": [
+      "roughness",
+      "metallic"
+    ],
+    "material_source": "field raw channels (batch material_raw)",
+    "env_map": {
+      "height": 64,
+      "width": 128,
+      "learning_rate": 0.01,
+      "smooth_weight": 0.001,
+      "l2_weight": 0.0,
+      "threshold": 0.001,
+      "eval_resolution": 128
+    }
+  },
+  "ray_traced": false,
+  "initial_identity": {
+    "model": "a50690a7cd3bca028defd8309cbbc6b68e4ad05e37ecdddc6ed0953ae3181248",
+    "rng": "7a583ecfac37b8250830ab1f74a4aaecd529fe2fdf0d4dfa8b2500fec657fdc9",
+    "sampler": "a51ad9ee4c1a460069eb1e05d3a1ed269248ccad439b710ccc2095ab03bd169f",
+    "evaluation": "ae5c87282c74458aaef5fafddf8027e42cf4b2a490b6a4862a33a34d6c9557c1"
+  },
+  "completed_updates": 300,
+  "approximation_accepted": true,
+  "gpu_operator_checks_passed": true,
+  "initialization": {
+    "policy": "shared-camera-initial-model",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/chrome_pair_20935711/smoke300/native_verify/initial.pt",
+    "model_before_sha256": "a50690a7cd3bca028defd8309cbbc6b68e4ad05e37ecdddc6ed0953ae3181248",
+    "copied_fields": [],
+    "model_after_sha256": "a50690a7cd3bca028defd8309cbbc6b68e4ad05e37ecdddc6ed0953ae3181248"
+  },
+  "original_optimise_call_seconds": 58.18943456397392,
+  "memory": {
+    "allocated_bytes": 2103864832,
+    "reserved_bytes": 6232735744,
+    "scope": "Training after initial gates, before held-out evaluation/forward latency; PyTorch allocator only"
+  },
+  "final_kernel_count": 25000,
+  "kernel_count_trajectory": [
+    {
+      "step": 0,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 1,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 2,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 3,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 4,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 5,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 6,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 7,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 8,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 9,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 10,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 11,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 12,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 13,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 14,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 15,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 16,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 17,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 18,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 19,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 20,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 21,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 22,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 23,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 24,
+      "before": 5000,
+      "after": 7000
+    },
+    {
+      "step": 25,
+      "before": 7000,
+      "after": 7000
+    },
+    {
+      "step": 26,
+      "before": 7000,
+      "after": 7000
+    },
+    {
+      "step": 27,
+      "before": 7000,
+      "after": 7000
+    },
+    {
+      "step": 28,
+      "before": 7000,
+      "after": 7000
+    },
+    {
+      "step": 29,
+      "before": 7000,
+      "after": 7000
+    },
+    {
+      "step": 30,
+      "before": 7000,
+      "after": 9800
+    },
+    {
+      "step": 31,
+      "before": 9800,
+      "after": 9800
+    },
+    {
+      "step": 32,
+      "before": 9800,
+      "after": 9800
+    },
+    {
+      "step": 33,
+      "before": 9800,
+      "after": 9800
+    },
+    {
+      "step": 34,
+      "before": 9800,
+      "after": 9800
+    },
+    {
+      "step": 35,
+      "before": 9800,
+      "after": 9800
+    },
+    {
+      "step": 36,
+      "before": 9800,
+      "after": 13720
+    },
+    {
+      "step": 37,
+      "before": 13720,
+      "after": 13720
+    },
+    {
+      "step": 38,
+      "before": 13720,
+      "after": 13720
+    },
+    {
+      "step": 39,
+      "before": 13720,
+      "after": 13720
+    },
+    {
+      "step": 40,
+      "before": 13720,
+      "after": 13720
+    },
+    {
+      "step": 41,
+      "before": 13720,
+      "after": 13720
+    },
+    {
+      "step": 42,
+      "before": 13720,
+      "after": 17108
+    },
+    {
+      "step": 43,
+      "before": 17108,
+      "after": 17108
+    },
+    {
+      "step": 44,
+      "before": 17108,
+      "after": 17108
+    },
+    {
+      "step": 45,
+      "before": 17108,
+      "after": 17108
+    },
+    {
+      "step": 46,
+      "before": 17108,
+      "after": 17108
+    },
+    {
+      "step": 47,
+      "before": 17108,
+      "after": 17108
+    },
+    {
+      "step": 48,
+      "before": 17108,
+      "after": 20170
+    },
+    {
+      "step": 49,
+      "before": 20170,
+      "after": 20170
+    },
+    {
+      "step": 50,
+      "before": 20170,
+      "after": 20170
+    },
+    {
+      "step": 51,
+      "before": 20170,
+      "after": 20170
+    },
+    {
+      "step": 52,
+      "before": 20170,
+      "after": 20170
+    },
+    {
+      "step": 53,
+      "before": 20170,
+      "after": 20170
+    },
+    {
+      "step": 54,
+      "before": 20170,
+      "after": 22496
+    },
+    {
+      "step": 55,
+      "before": 22496,
+      "after": 22496
+    },
+    {
+      "step": 56,
+      "before": 22496,
+      "after": 22496
+    },
+    {
+      "step": 57,
+      "before": 22496,
+      "after": 22496
+    },
+    {
+      "step": 58,
+      "before": 22496,
+      "after": 22496
+    },
+    {
+      "step": 59,
+      "before": 22496,
+      "after": 22496
+    },
+    {
+      "step": 60,
+      "before": 22496,
+      "after": 24086
+    },
+    {
+      "step": 61,
+      "before": 24086,
+      "after": 24086
+    },
+    {
+      "step": 62,
+      "before": 24086,
+      "after": 24086
+    },
+    {
+      "step": 63,
+      "before": 24086,
+      "after": 24086
+    },
+    {
+      "step": 64,
+      "before": 24086,
+      "after": 24086
+    },
+    {
+      "step": 65,
+      "before": 24086,
+      "after": 24086
+    },
+    {
+      "step": 66,
+      "before": 24086,
+      "after": 25000
+    },
+    {
+      "step": 67,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 68,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 69,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 70,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 71,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 72,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 73,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 74,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 75,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 76,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 77,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 78,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 79,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 80,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 81,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 82,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 83,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 84,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 85,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 86,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 87,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 88,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 89,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 90,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 91,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 92,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 93,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 94,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 95,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 96,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 97,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 98,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 99,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 100,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 101,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 102,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 103,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 104,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 105,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 106,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 107,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 108,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 109,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 110,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 111,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 112,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 113,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 114,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 115,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 116,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 117,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 118,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 119,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 120,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 121,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 122,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 123,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 124,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 125,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 126,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 127,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 128,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 129,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 130,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 131,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 132,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 133,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 134,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 135,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 136,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 137,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 138,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 139,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 140,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 141,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 142,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 143,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 144,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 145,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 146,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 147,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 148,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 149,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 150,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 151,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 152,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 153,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 154,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 155,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 156,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 157,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 158,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 159,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 160,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 161,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 162,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 163,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 164,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 165,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 166,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 167,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 168,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 169,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 170,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 171,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 172,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 173,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 174,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 175,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 176,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 177,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 178,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 179,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 180,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 181,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 182,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 183,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 184,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 185,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 186,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 187,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 188,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 189,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 190,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 191,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 192,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 193,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 194,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 195,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 196,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 197,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 198,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 199,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 200,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 201,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 202,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 203,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 204,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 205,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 206,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 207,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 208,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 209,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 210,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 211,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 212,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 213,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 214,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 215,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 216,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 217,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 218,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 219,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 220,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 221,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 222,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 223,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 224,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 225,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 226,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 227,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 228,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 229,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 230,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 231,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 232,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 233,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 234,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 235,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 236,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 237,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 238,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 239,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 240,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 241,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 242,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 243,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 244,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 245,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 246,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 247,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 248,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 249,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 250,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 251,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 252,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 253,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 254,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 255,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 256,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 257,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 258,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 259,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 260,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 261,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 262,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 263,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 264,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 265,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 266,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 267,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 268,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 269,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 270,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 271,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 272,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 273,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 274,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 275,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 276,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 277,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 278,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 279,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 280,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 281,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 282,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 283,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 284,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 285,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 286,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 287,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 288,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 289,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 290,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 291,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 292,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 293,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 294,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 295,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 296,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 297,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 298,
+      "before": 25000,
+      "after": 25000
+    },
+    {
+      "step": 299,
+      "before": 25000,
+      "after": 25000
+    }
+  ],
+  "density_parameter_change_steps": [
+    24,
+    30,
+    36,
+    42,
+    48,
+    54,
+    60,
+    66
+  ],
+  "density_parameter_replacement_steps": [
+    24,
+    30,
+    36,
+    42,
+    48,
+    54,
+    60,
+    66,
+    120
+  ],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "aa8ecd3fb024a88c86363714b24d2dd51cda8e56a0fe5483d9d4c14af1bba5bc",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "diagnostic_unvalidated": false,
+  "strict_render_gate_passed": false,
+  "diagnostic_render_variation_accepted": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        5
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        25000,
+        5
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        25000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        25000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        25000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        25000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        25000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": null,
+  "surface_optimization": {
+    "association": "kernel_footprint_splat",
+    "footprint_tau": 0.01,
+    "approximate": true,
+    "support_rebuild": "every_forward",
+    "fixed_connectivity_reused": true
+  },
+  "supervision": "camera",
+  "raster_backend": "nvdiffrast",
+  "raster_near": 0.01,
+  "corner_evaluation": "shared",
+  "support_domain": "footprint",
+  "footprint_tau": 0.01,
+  "footprint_rgb_tol": 0.001,
+  "footprint_weight_floor": 0.0,
+  "footprint_rank_prune": false,
+  "allow_native_approximation": true,
+  "max_initial_psnr_drop_db": 0.5,
+  "device_visibility": true,
+  "batch_identity_scope": "camera metadata only; no per-step pixel fingerprint",
+  "raster_validation": {
+    "passed": true,
+    "interior_samples": 201,
+    "bary_max_abs": 1.1367979202425715e-07,
+    "scope": "32-square synthetic GPU setup check; raster edges are not bit-exact CPU coverage"
+  },
+  "hks_raster_io": "fused",
+  "visibility": "fresh",
+  "camera_geometry_builds": 0,
+  "camera_geometry_hits": 0,
+  "camera_workload": {
+    "visible_pixels": 2377,
+    "visible_triangles": 1666,
+    "pixels_per_triangle": 1.4267707082833134,
+    "screen_tiles": 256,
+    "scope": "Most recent HKS camera frame; not a whole-run average"
+  },
+  "occupancy_stats": null,
+  "camera_selector_stats": {
+    "backend": "kernel_footprint",
+    "approximate": true,
+    "source_count": 25000,
+    "retained_pairs": 2096903,
+    "visible_faces": 1666,
+    "weight_floor": 0.0,
+    "maximum_face_support": 2363,
+    "footprint_radius": 0.15174267998799962,
+    "footprint_tau": 0.01,
+    "dynamic_topology_policy": "fresh_kernel_footprint_each_forward",
+    "support_engine": "kernel_footprint_triangle_balls",
+    "influence_bound": "Gaussian attenuation < tau outside each footprint; no KNN rank cutoff"
+  },
+  "target_sampling": "gpu",
+  "target_texture_validation": {
+    "passed": true,
+    "exact": true,
+    "materials": 1,
+    "device": "cuda:0",
+    "scope": "Setup nearest-texel lookup check; UV interpolation remains the original NumPy einsum"
+  },
+  "target_texture_device_bytes": 1120992,
+  "target_timing_scope": "Host UV/target preparation and GPU enqueue; CUDA completion is covered by synchronized training/worker times",
+  "camera_data_stats": {
+    "frames": 300,
+    "raster_seconds": 1.9007974653504789,
+    "target_seconds": 0.6262161007616669,
+    "raster_calls": 300,
+    "visibility_hits": 0,
+    "visibility_invalidations": 0,
+    "visibility_bytes": 0
+  },
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 17.127145092003047,
+    "seed_and_mesh_data_setup": 0.06872682389803231,
+    "sampler_cache_setup": 1.5366110161412507,
+    "trainer_model_and_spectral_setup": 7.845243589952588,
+    "controls_provenance_and_final_gpu_wait": 6.849026687908918
+  },
+  "loop_before_receipt_seconds": 0.11487126094289124,
+  "initial_receipt_and_gates_seconds": 0.11087557300925255,
+  "density_policy": "original",
+  "optimizer_policy": "original",
+  "density_configuration": [],
+  "density_events": [],
+  "training_plots": false,
+  "scope": "Camera rasterization (policy fresh), target lookup, image-space forward/backward, adaptive density and optimization. Complete worker includes setup/evaluation/saving; first frame and initial gates precede training interval. Principled material with a base colour field. Per-pixel overrides: roughness, metallic (field raw channels (batch material_raw)). Per training preset environment map and lights (light directions/positions fixed at the truth, shadows traced once). Direct lights: exact GGX/Smith/Schlick; sky: PRT diffuse + split-sum glossy approximation (prefiltered sky, Karis DFG, Lagarde specular occlusion). Held-out presets are rendered with the learned material under their TRUE lighting; scalar-aligned and unaligned.",
+  "training_interval_seconds": 57.96363753406331,
+  "loop_setup_and_initial_gates_seconds": 0.22579760383814573,
+  "final_loss": 0.015038236044347286,
+  "batch_sequence_sha256": "cfa688c5e5da7f8ab4fb60390307dbb0b4a57735984be6d969c85a47b9c14570",
+  "final_model_sha256": "61780f39216a15f9fb2415463b46c1477c349fa5cf2a9977f01a1f05262c3411",
+  "learned_lighting": {
+    "studio": {
+      "sky_sh": [
+        [
+          1.3602325916290283,
+          1.353007435798645,
+          1.3437540531158447
+        ],
+        [
+          0.31404027342796326,
+          0.30991560220718384,
+          0.3110811710357666
+        ],
+        [
+          0.16318874061107635,
+          0.14692530035972595,
+          0.14158420264720917
+        ],
+        [
+          -0.09210126847028732,
+          -0.10643616318702698,
+          -0.10040172934532166
+        ],
+        [
+          0.0835527703166008,
+          0.07910862565040588,
+          0.0748329758644104
+        ],
+        [
+          0.1843312531709671,
+          0.17546240985393524,
+          0.15831422805786133
+        ],
+        [
+          -0.13926073908805847,
+          -0.1403832882642746,
+          -0.13706600666046143
+        ],
+        [
+          -0.10771908611059189,
+          -0.118739053606987,
+          -0.13365277647972107
+        ],
+        [
+          -0.08060191571712494,
+          -0.06462980806827545,
+          -0.0527707003057003
+        ]
+      ],
+      "lights": [],
+      "light_geometry": []
+    },
+    "material": {
+      "diffuse": "burley",
+      "learn_metallic": true,
+      "roughness_range": [
+        0.02,
+        1.0
+      ],
+      "channels": [
+        "roughness",
+        "metallic"
+      ],
+      "learned": {
+        "roughness": 0.09999999403953552,
+        "metallic": 0.8999999761581421,
+        "specular": 0.9866732358932495
+      },
+      "initial": {
+        "roughness": 0.09999999403953552,
+        "metallic": 0.8999999761581421,
+        "specular": 0.9600000381469727
+      }
+    },
+    "environment": {
+      "height": 64,
+      "width": 128,
+      "threshold": 0.001,
+      "floor": 0.001,
+      "levels": 7,
+      "level_roughness": [
+        0.13277984730310088,
+        0.1877790608658739,
+        0.26555969460620177,
+        0.3755581217317478,
+        0.5311193892124035,
+        0.7511162434634956,
+        1.062238778424807
+      ],
+      "prefilter_nonzeros": 10890160,
+      "convention": "mitsuba envmap, identity to_world",
+      "mean_radiance": {
+        "studio": [
+          0.3949712107441883,
+          0.39141447659858386,
+          0.38801474065257935
+        ]
+      }
+    }
+  },
+  "final_checkpoint_sha256": "2d3dc3c82194c6871082520c4f03a4f0c177d3e84da6515dd3299f98aa142db9",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.006475323807668565,
+      "psnr_db": 21.887385091976835,
+      "exact_match": false,
+      "per_view": {
+        "studio/test_000": {
+          "mse": 0.007221376057714224,
+          "psnr_db": 21.41380038257267,
+          "pixels": 2087,
+          "values": 6261
+        },
+        "studio/test_001": {
+          "mse": 0.006161926779896021,
+          "psnr_db": 22.102834665637147,
+          "pixels": 2041,
+          "values": 6123
+        },
+        "studio/test_002": {
+          "mse": 0.011940008960664272,
+          "psnr_db": 19.229953472798837,
+          "pixels": 2265,
+          "values": 6795
+        },
+        "studio/test_003": {
+          "mse": 0.010234992019832134,
+          "psnr_db": 19.899124916184,
+          "pixels": 2527,
+          "values": 7581
+        },
+        "studio/test_004": {
+          "mse": 0.009319246746599674,
+          "psnr_db": 20.306191892571363,
+          "pixels": 2582,
+          "values": 7746
+        },
+        "studio/test_005": {
+          "mse": 0.006761826109141111,
+          "psnr_db": 21.69936001983665,
+          "pixels": 2278,
+          "values": 6834
+        },
+        "studio/test_006": {
+          "mse": 0.006400450132787228,
+          "psnr_db": 21.93789481748736,
+          "pixels": 2336,
+          "values": 7008
+        },
+        "studio/test_007": {
+          "mse": 0.00707524549216032,
+          "psnr_db": 21.502584866812814,
+          "pixels": 2657,
+          "values": 7971
+        },
+        "studio/test_008": {
+          "mse": 0.007160098757594824,
+          "psnr_db": 21.450809875269638,
+          "pixels": 2626,
+          "values": 7878
+        },
+        "studio/test_009": {
+          "mse": 0.005983775947242975,
+          "psnr_db": 22.230246762896044,
+          "pixels": 2300,
+          "values": 6900
+        },
+        "studio/test_010": {
+          "mse": 0.00520930252969265,
+          "psnr_db": 22.83220420228867,
+          "pixels": 2203,
+          "values": 6609
+        },
+        "studio/test_011": {
+          "mse": 0.007156332954764366,
+          "psnr_db": 21.45309461697034,
+          "pixels": 2474,
+          "values": 7422
+        },
+        "studio/test_012": {
+          "mse": 0.013063084334135056,
+          "psnr_db": 18.839542693743823,
+          "pixels": 2539,
+          "values": 7617
+        },
+        "studio/test_013": {
+          "mse": 0.007698227651417255,
+          "psnr_db": 21.136092501273147,
+          "pixels": 2384,
+          "values": 7152
+        },
+        "studio/test_014": {
+          "mse": 0.005361734889447689,
+          "psnr_db": 22.706946634781602,
+          "pixels": 2395,
+          "values": 7185
+        },
+        "studio/test_015": {
+          "mse": 0.0033031210768967867,
+          "psnr_db": 24.810755068219294,
+          "pixels": 2590,
+          "values": 7770
+        },
+        "studio/test_016": {
+          "mse": 0.0030729309655725956,
+          "psnr_db": 25.12447196205597,
+          "pixels": 2719,
+          "values": 8157
+        },
+        "studio/test_017": {
+          "mse": 0.0026763789355754852,
+          "psnr_db": 25.724523968912962,
+          "pixels": 2625,
+          "values": 7875
+        },
+        "studio/test_018": {
+          "mse": 0.002191837877035141,
+          "psnr_db": 26.591915723194788,
+          "pixels": 2641,
+          "values": 7923
+        },
+        "studio/test_019": {
+          "mse": 0.002462319564074278,
+          "psnr_db": 26.086555842609936,
+          "pixels": 2491,
+          "values": 7473
+        }
+      },
+      "scope": "Foreground-sample-weighted MSE across recorded held-out views of the same mesh; linear radiance; PSNR reference peak=1",
+      "reference_peak": 1.0
+    },
+    "trained_backend": {
+      "mse": 0.006443583104950265,
+      "psnr_db": 21.90872565874883,
+      "exact_match": false,
+      "per_view": {
+        "studio/test_000": {
+          "mse": 0.007249506656080484,
+          "psnr_db": 21.396915470610146,
+          "pixels": 2087,
+          "values": 6261
+        },
+        "studio/test_001": {
+          "mse": 0.00607253797352314,
+          "psnr_db": 22.166297607319724,
+          "pixels": 2041,
+          "values": 6123
+        },
+        "studio/test_002": {
+          "mse": 0.011967191472649574,
+          "psnr_db": 19.22007760290803,
+          "pixels": 2265,
+          "values": 6795
+        },
+        "studio/test_003": {
+          "mse": 0.0102848457172513,
+          "psnr_db": 19.878022187625458,
+          "pixels": 2527,
+          "values": 7581
+        },
+        "studio/test_004": {
+          "mse": 0.009222013875842094,
+          "psnr_db": 20.351742286578045,
+          "pixels": 2582,
+          "values": 7746
+        },
+        "studio/test_005": {
+          "mse": 0.006730787921696901,
+          "psnr_db": 21.719340932774237,
+          "pixels": 2278,
+          "values": 6834
+        },
+        "studio/test_006": {
+          "mse": 0.006394656375050545,
+          "psnr_db": 21.941827879216792,
+          "pixels": 2336,
+          "values": 7008
+        },
+        "studio/test_007": {
+          "mse": 0.00699208676815033,
+          "psnr_db": 21.553931909721832,
+          "pixels": 2657,
+          "values": 7971
+        },
+        "studio/test_008": {
+          "mse": 0.0070601110346615314,
+          "psnr_db": 21.51188468727005,
+          "pixels": 2626,
+          "values": 7878
+        },
+        "studio/test_009": {
+          "mse": 0.00588624645024538,
+          "psnr_db": 22.301615584543914,
+          "pixels": 2300,
+          "values": 6900
+        },
+        "studio/test_010": {
+          "mse": 0.00523439422249794,
+          "psnr_db": 22.81133572065236,
+          "pixels": 2203,
+          "values": 6609
+        },
+        "studio/test_011": {
+          "mse": 0.007050693035125732,
+          "psnr_db": 21.517681927194978,
+          "pixels": 2474,
+          "values": 7422
+        },
+        "studio/test_012": {
+          "mse": 0.013017738237977028,
+          "psnr_db": 18.85464465544566,
+          "pixels": 2539,
+          "values": 7617
+        },
+        "studio/test_013": {
+          "mse": 0.007657334674149752,
+          "psnr_db": 21.15922371064592,
+          "pixels": 2384,
+          "values": 7152
+        },
+        "studio/test_014": {
+          "mse": 0.005361999850720167,
+          "psnr_db": 22.7067320244404,
+          "pixels": 2395,
+          "values": 7185
+        },
+        "studio/test_015": {
+          "mse": 0.0032704677432775497,
+          "psnr_db": 24.853901299705264,
+          "pixels": 2590,
+          "values": 7770
+        },
+        "studio/test_016": {
+          "mse": 0.003052805084735155,
+          "psnr_db": 25.15300923616925,
+          "pixels": 2719,
+          "values": 8157
+        },
+        "studio/test_017": {
+          "mse": 0.0026805817615240812,
+          "psnr_db": 25.717709416424782,
+          "pixels": 2625,
+          "values": 7875
+        },
+        "studio/test_018": {
+          "mse": 0.0021876152604818344,
+          "psnr_db": 26.600290557124953,
+          "pixels": 2641,
+          "values": 7923
+        },
+        "studio/test_019": {
+          "mse": 0.0024579516611993313,
+          "psnr_db": 26.094266623286618,
+          "pixels": 2491,
+          "values": 7473
+        }
+      },
+      "scope": "Foreground-sample-weighted MSE across recorded held-out views of the same mesh; linear radiance; PSNR reference peak=1",
+      "reference_peak": 1.0
+    }
+  },
+  "relighting_evaluation": {
+    "primary_metric": "srgb_psnr_db",
+    "reference_peak": 1.0,
+    "material": {
+      "learned": {
+        "roughness": 0.09999999403953552,
+        "metallic": 0.8999999761581421,
+        "specular": 0.9866732358932495
+      },
+      "initial": {
+        "roughness": 0.09999999403953552,
+        "metallic": 0.8999999761581421,
+        "specular": 0.9600000381469727
+      },
+      "diffuse": "burley",
+      "learn_metallic": true,
+      "ground_truth": {
+        "specular": 0.9588235331131083,
+        "source": "/scratch/user/franciscotorres2124/research/hktex/experiments/teapot_lit_chrome/material.json"
+      },
+      "aligned_specular": 2.9209411158303733,
+      "alignment_scale": 2.960393582771102,
+      "scope": "Global principled parameters (one per object). The base colour/specular/lighting share one scalar gauge c (base*c ~ GT albedo, least squares); aligned_specular = specular * c.",
+      "global_values_overridden_by_material_pixels": [
+        "roughness",
+        "metallic"
+      ],
+      "error": {
+        "specular": 0.027849702780141206
+      },
+      "initial_error": {
+        "specular": 0.0011765050338643501
+      },
+      "aligned_specular_error": 1.962117582717265
+    },
+    "scope": "Held-out test cameras; rendered prediction vs preset target; PSNR on linear values clipped to [0,1] and on their sRGB encoding (primary); foreground-pixel-weighted over views. HDR RMSE uses unclipped linear RGB. Pixels: rasterized mesh AND alpha>=0.99 (first training preset and compared image).",
+    "training_presets": {
+      "studio": {
+        "pixels": 48760,
+        "views": 20,
+        "hdr_rmse": 0.080271932427682,
+        "linear_mse": 0.0061898244073711126,
+        "linear_psnr_db": 22.08321670849257,
+        "srgb_mse": 0.01376588209773818,
+        "srgb_psnr_db": 18.611959544191436,
+        "psnr_db": 18.611959544191436,
+        "folder": "/scratch/user/franciscotorres2124/research/hktex/experiments/chrome_inputs_20935711/studio",
+        "per_view": {
+          "test_000": {
+            "pixels": 2087,
+            "linear_mse": 0.007243789732456207,
+            "srgb_mse": 0.017035096883773804,
+            "hdr_mse": 0.0072495067904983805
+          },
+          "test_001": {
+            "pixels": 2041,
+            "linear_mse": 0.006072539370507002,
+            "srgb_mse": 0.014069882221519947,
+            "hdr_mse": 0.0060725388414879285
+          },
+          "test_002": {
+            "pixels": 2265,
+            "linear_mse": 0.011961649172008038,
+            "srgb_mse": 0.021321268752217293,
+            "hdr_mse": 0.011967190578686452
+          },
+          "test_003": {
+            "pixels": 2527,
+            "linear_mse": 0.010273639112710953,
+            "srgb_mse": 0.019400332123041153,
+            "hdr_mse": 0.010284845282040008
+          },
+          "test_004": {
+            "pixels": 2582,
+            "linear_mse": 0.009219341911375523,
+            "srgb_mse": 0.016153089702129364,
+            "hdr_mse": 0.00922201467264652
+          },
+          "test_005": {
+            "pixels": 2278,
+            "linear_mse": 0.006729690358042717,
+            "srgb_mse": 0.018421731889247894,
+            "hdr_mse": 0.006730787746052442
+          },
+          "test_006": {
+            "pixels": 2336,
+            "linear_mse": 0.006394656840711832,
+            "srgb_mse": 0.015113074332475662,
+            "hdr_mse": 0.006394656576678171
+          },
+          "test_007": {
+            "pixels": 2657,
+            "linear_mse": 0.006988674867898226,
+            "srgb_mse": 0.015573350712656975,
+            "hdr_mse": 0.006992086921204176
+          },
+          "test_008": {
+            "pixels": 2626,
+            "linear_mse": 0.007060110569000244,
+            "srgb_mse": 0.01602855511009693,
+            "hdr_mse": 0.00706011036864062
+          },
+          "test_009": {
+            "pixels": 2300,
+            "linear_mse": 0.005886246915906668,
+            "srgb_mse": 0.013850582763552666,
+            "hdr_mse": 0.005886246886350082
+          },
+          "test_010": {
+            "pixels": 2203,
+            "linear_mse": 0.00523439422249794,
+            "srgb_mse": 0.014574794098734856,
+            "hdr_mse": 0.0052343943293583104
+          },
+          "test_011": {
+            "pixels": 2474,
+            "linear_mse": 0.007050693035125732,
+            "srgb_mse": 0.01622924581170082,
+            "hdr_mse": 0.007050693252993913
+          },
+          "test_012": {
+            "pixels": 2539,
+            "linear_mse": 0.008253587409853935,
+            "srgb_mse": 0.015520147979259491,
+            "hdr_mse": 0.013017738201912009
+          },
+          "test_013": {
+            "pixels": 2384,
+            "linear_mse": 0.007570997346192598,
+            "srgb_mse": 0.016125336289405823,
+            "hdr_mse": 0.007657334749777971
+          },
+          "test_014": {
+            "pixels": 2395,
+            "linear_mse": 0.005361999850720167,
+            "srgb_mse": 0.012974834069609642,
+            "hdr_mse": 0.0053620001190753785
+          },
+          "test_015": {
+            "pixels": 2590,
+            "linear_mse": 0.0032704672776162624,
+            "srgb_mse": 0.00869120005518198,
+            "hdr_mse": 0.003270467596511352
+          },
+          "test_016": {
+            "pixels": 2719,
+            "linear_mse": 0.003052804619073868,
+            "srgb_mse": 0.009230478666722775,
+            "hdr_mse": 0.0030528047730551183
+          },
+          "test_017": {
+            "pixels": 2625,
+            "linear_mse": 0.0026805817615240812,
+            "srgb_mse": 0.00655015092343092,
+            "hdr_mse": 0.002680581878800733
+          },
+          "test_018": {
+            "pixels": 2641,
+            "linear_mse": 0.002187615493312478,
+            "srgb_mse": 0.005734262056648731,
+            "hdr_mse": 0.0021876153857375256
+          },
+          "test_019": {
+            "pixels": 2491,
+            "linear_mse": 0.0024579514283686876,
+            "srgb_mse": 0.005703554954379797,
+            "hdr_mse": 0.0024579516069121424
+          }
+        },
+        "lighting": "learned material + learned lighting (training preset)",
+        "model_upper_bound": {
+          "pixels": 48760,
+          "views": 20,
+          "hdr_rmse": 0.10148892940181173,
+          "linear_mse": 0.010214880351715402,
+          "linear_psnr_db": 19.907667159521495,
+          "srgb_mse": 0.015073406974216991,
+          "srgb_psnr_db": 18.217885749665385,
+          "psnr_db": 18.217885749665385,
+          "scope": "GT albedo + GT material (per-pixel AOVs where present, else material.json) + TRUE lighting (GT envmap through the same GGX prefilter where present) through the same principled shading model: the PSNR ceiling of the model approximations"
+        }
+      }
+    },
+    "heldout_presets": {
+      "day": {
+        "pixels": 48758,
+        "views": 20,
+        "hdr_rmse": 14.714414164789114,
+        "linear_mse": 0.008347356686823149,
+        "linear_psnr_db": 20.784510284767876,
+        "srgb_mse": 0.007438719611463816,
+        "srgb_psnr_db": 21.28501810896268,
+        "psnr_db": 21.28501810896268,
+        "folder": "/scratch/user/franciscotorres2124/research/hktex/experiments/chrome_inputs_20935711/day",
+        "per_view": {
+          "test_000": {
+            "pixels": 2087,
+            "linear_mse": 0.011301670223474503,
+            "srgb_mse": 0.009865010157227516,
+            "hdr_mse": 32.84418317693858
+          },
+          "test_001": {
+            "pixels": 2041,
+            "linear_mse": 0.008984759449958801,
+            "srgb_mse": 0.008322793059051037,
+            "hdr_mse": 165.77332482988385
+          },
+          "test_002": {
+            "pixels": 2265,
+            "linear_mse": 0.0235336534678936,
+            "srgb_mse": 0.015966424718499184,
+            "hdr_mse": 201.58292454380296
+          },
+          "test_003": {
+            "pixels": 2527,
+            "linear_mse": 0.006174224428832531,
+            "srgb_mse": 0.0072841099463403225,
+            "hdr_mse": 0.9871732084244426
+          },
+          "test_004": {
+            "pixels": 2582,
+            "linear_mse": 0.014694061130285263,
+            "srgb_mse": 0.01160438172519207,
+            "hdr_mse": 508.3974174882594
+          },
+          "test_005": {
+            "pixels": 2278,
+            "linear_mse": 0.013672973960638046,
+            "srgb_mse": 0.011680168099701405,
+            "hdr_mse": 129.9617644002509
+          },
+          "test_006": {
+            "pixels": 2336,
+            "linear_mse": 0.005576140247285366,
+            "srgb_mse": 0.008733739145100117,
+            "hdr_mse": 2.553419327138146
+          },
+          "test_007": {
+            "pixels": 2657,
+            "linear_mse": 0.012980839237570763,
+            "srgb_mse": 0.011154357343912125,
+            "hdr_mse": 46.64579070664252
+          },
+          "test_008": {
+            "pixels": 2626,
+            "linear_mse": 0.00760226184502244,
+            "srgb_mse": 0.006773330736905336,
+            "hdr_mse": 461.8620449432679
+          },
+          "test_009": {
+            "pixels": 2300,
+            "linear_mse": 0.005879206117242575,
+            "srgb_mse": 0.006202022545039654,
+            "hdr_mse": 108.48622896252121
+          },
+          "test_010": {
+            "pixels": 2202,
+            "linear_mse": 0.014820282347500324,
+            "srgb_mse": 0.01178725529462099,
+            "hdr_mse": 22.492793158462213
+          },
+          "test_011": {
+            "pixels": 2474,
+            "linear_mse": 0.004651306197047234,
+            "srgb_mse": 0.004587907809764147,
+            "hdr_mse": 2.4946072156028762
+          },
+          "test_012": {
+            "pixels": 2539,
+            "linear_mse": 0.01194425206631422,
+            "srgb_mse": 0.00797195639461279,
+            "hdr_mse": 68.98995657648317
+          },
+          "test_013": {
+            "pixels": 2384,
+            "linear_mse": 0.005921459756791592,
+            "srgb_mse": 0.005123967304825783,
+            "hdr_mse": 0.4622756937493419
+          },
+          "test_014": {
+            "pixels": 2395,
+            "linear_mse": 0.002687412314116955,
+            "srgb_mse": 0.003565557999536395,
+            "hdr_mse": 8.747166818874799
+          },
+          "test_015": {
+            "pixels": 2590,
+            "linear_mse": 0.00691879540681839,
+            "srgb_mse": 0.005879058036953211,
+            "hdr_mse": 484.1465063446917
+          },
+          "test_016": {
+            "pixels": 2719,
+            "linear_mse": 0.002078080317005515,
+            "srgb_mse": 0.0027018473483622074,
+            "hdr_mse": 54.73163346362735
+          },
+          "test_017": {
+            "pixels": 2625,
+            "linear_mse": 0.007070234045386314,
+            "srgb_mse": 0.005477451719343662,
+            "hdr_mse": 1841.3549753563307
+          },
+          "test_018": {
+            "pixels": 2641,
+            "linear_mse": 0.002293328521773219,
+            "srgb_mse": 0.0035767729859799147,
+            "hdr_mse": 0.2202795934321696
+          },
+          "test_019": {
+            "pixels": 2490,
+            "linear_mse": 0.0011542137945070863,
+            "srgb_mse": 0.002887984272092581,
+            "hdr_mse": 0.0011542137544176129
+          }
+        },
+        "lighting": "learned material (scalar-aligned base colour/specular) under the TRUE preset lighting",
+        "unaligned": {
+          "pixels": 48758,
+          "views": 20,
+          "hdr_rmse": 7.001608765604436,
+          "linear_mse": 0.01566730481253273,
+          "linear_psnr_db": 18.050057071509215,
+          "srgb_mse": 0.029798138050375532,
+          "srgb_psnr_db": 15.258108721556543,
+          "psnr_db": 15.258108721556543
+        },
+        "aligned_per_channel": {
+          "pixels": 48758,
+          "views": 20,
+          "hdr_rmse": 14.712368332686513,
+          "linear_mse": 0.008350251760478027,
+          "linear_psnr_db": 20.783004303202212,
+          "srgb_mse": 0.007436656544762493,
+          "srgb_psnr_db": 21.286222755461054,
+          "psnr_db": 21.286222755461054,
+          "channel_scale": [
+            2.95147871175383,
+            2.962616128550273,
+            2.967182838497808
+          ],
+          "scope": "base colour * per-channel c (least squares vs GT albedo, as the lambert path), specular * mean(c)"
+        },
+        "model_upper_bound": {
+          "pixels": 48758,
+          "views": 20,
+          "hdr_rmse": 6.5429269872553135,
+          "linear_mse": 0.005896511519478953,
+          "linear_psnr_db": 22.294048486817204,
+          "srgb_mse": 0.004187893971274053,
+          "srgb_psnr_db": 23.780043222829548,
+          "psnr_db": 23.780043222829548,
+          "scope": "GT albedo + GT material (per-pixel AOVs where present, else material.json) + TRUE lighting (GT envmap through the same GGX prefilter where present) through the same principled shading model: the PSNR ceiling of the model approximations"
+        }
+      },
+      "overcast": {
+        "pixels": 48760,
+        "views": 20,
+        "hdr_rmse": 0.15080364866915244,
+        "linear_mse": 0.022137851487609106,
+        "linear_psnr_db": 16.548645303567074,
+        "srgb_mse": 0.010849043703466116,
+        "srgb_psnr_db": 19.64608541318795,
+        "psnr_db": 19.64608541318795,
+        "folder": "/scratch/user/franciscotorres2124/research/hktex/experiments/chrome_inputs_20935711/overcast",
+        "per_view": {
+          "test_000": {
+            "pixels": 2087,
+            "linear_mse": 0.02104644477367401,
+            "srgb_mse": 0.010363017208874226,
+            "hdr_mse": 0.022566112899451093
+          },
+          "test_001": {
+            "pixels": 2041,
+            "linear_mse": 0.023577289655804634,
+            "srgb_mse": 0.012646655552089214,
+            "hdr_mse": 0.023953406162820327
+          },
+          "test_002": {
+            "pixels": 2265,
+            "linear_mse": 0.024116378277540207,
+            "srgb_mse": 0.010210513137280941,
+            "hdr_mse": 0.026043866289171835
+          },
+          "test_003": {
+            "pixels": 2527,
+            "linear_mse": 0.032231539487838745,
+            "srgb_mse": 0.014055369421839714,
+            "hdr_mse": 0.03306245479848958
+          },
+          "test_004": {
+            "pixels": 2582,
+            "linear_mse": 0.029951130971312523,
+            "srgb_mse": 0.016888989135622978,
+            "hdr_mse": 0.030815177771206768
+          },
+          "test_005": {
+            "pixels": 2278,
+            "linear_mse": 0.03262032940983772,
+            "srgb_mse": 0.014659279957413673,
+            "hdr_mse": 0.03431828365287035
+          },
+          "test_006": {
+            "pixels": 2336,
+            "linear_mse": 0.034551430493593216,
+            "srgb_mse": 0.020341645926237106,
+            "hdr_mse": 0.034593923989590616
+          },
+          "test_007": {
+            "pixels": 2657,
+            "linear_mse": 0.030810963362455368,
+            "srgb_mse": 0.014439272694289684,
+            "hdr_mse": 0.032107254462085004
+          },
+          "test_008": {
+            "pixels": 2626,
+            "linear_mse": 0.02353408746421337,
+            "srgb_mse": 0.010513768531382084,
+            "hdr_mse": 0.024615571138625624
+          },
+          "test_009": {
+            "pixels": 2300,
+            "linear_mse": 0.022348612546920776,
+            "srgb_mse": 0.01219230517745018,
+            "hdr_mse": 0.022551199525912828
+          },
+          "test_010": {
+            "pixels": 2203,
+            "linear_mse": 0.025507653132081032,
+            "srgb_mse": 0.01199012715369463,
+            "hdr_mse": 0.02603440925607472
+          },
+          "test_011": {
+            "pixels": 2474,
+            "linear_mse": 0.017782971262931824,
+            "srgb_mse": 0.008234323933720589,
+            "hdr_mse": 0.01786397080558937
+          },
+          "test_012": {
+            "pixels": 2539,
+            "linear_mse": 0.018067391589283943,
+            "srgb_mse": 0.008004221133887768,
+            "hdr_mse": 0.01848001025196318
+          },
+          "test_013": {
+            "pixels": 2384,
+            "linear_mse": 0.014043513685464859,
+            "srgb_mse": 0.006458664778620005,
+            "hdr_mse": 0.014250119948583698
+          },
+          "test_014": {
+            "pixels": 2395,
+            "linear_mse": 0.01807192713022232,
+            "srgb_mse": 0.008482198230922222,
+            "hdr_mse": 0.01834450178567848
+          },
+          "test_015": {
+            "pixels": 2590,
+            "linear_mse": 0.016384605318307877,
+            "srgb_mse": 0.0076297735795378685,
+            "hdr_mse": 0.016680545109316415
+          },
+          "test_016": {
+            "pixels": 2719,
+            "linear_mse": 0.015488140285015106,
+            "srgb_mse": 0.0069360267370939255,
+            "hdr_mse": 0.015534303686278747
+          },
+          "test_017": {
+            "pixels": 2625,
+            "linear_mse": 0.015726298093795776,
+            "srgb_mse": 0.00784490630030632,
+            "hdr_mse": 0.01615772157070979
+          },
+          "test_018": {
+            "pixels": 2641,
+            "linear_mse": 0.014131317846477032,
+            "srgb_mse": 0.007972664199769497,
+            "hdr_mse": 0.01419235494908115
+          },
+          "test_019": {
+            "pixels": 2491,
+            "linear_mse": 0.015225762501358986,
+            "srgb_mse": 0.008546542376279831,
+            "hdr_mse": 0.01536749970152255
+          }
+        },
+        "lighting": "learned material (scalar-aligned base colour/specular) under the TRUE preset lighting",
+        "unaligned": {
+          "pixels": 48760,
+          "views": 20,
+          "hdr_rmse": 0.34737452091503,
+          "linear_mse": 0.12046598177342091,
+          "linear_psnr_db": 9.191355756109878,
+          "srgb_mse": 0.08426222062094399,
+          "srgb_psnr_db": 10.743670997936183,
+          "psnr_db": 10.743670997936183
+        },
+        "aligned_per_channel": {
+          "pixels": 48760,
+          "views": 20,
+          "hdr_rmse": 0.15081070864542365,
+          "linear_mse": 0.02213449274408276,
+          "linear_psnr_db": 16.5493042629277,
+          "srgb_mse": 0.010847564052100507,
+          "srgb_psnr_db": 19.646677767929724,
+          "psnr_db": 19.646677767929724,
+          "channel_scale": [
+            2.95147871175383,
+            2.962616128550273,
+            2.967182838497808
+          ],
+          "scope": "base colour * per-channel c (least squares vs GT albedo, as the lambert path), specular * mean(c)"
+        },
+        "model_upper_bound": {
+          "pixels": 48760,
+          "views": 20,
+          "hdr_rmse": 0.0877164328825584,
+          "linear_mse": 0.007673968670408794,
+          "linear_psnr_db": 21.1497997817606,
+          "srgb_mse": 0.004173984703644458,
+          "srgb_psnr_db": 23.79449146821829,
+          "psnr_db": 23.79449146821829,
+          "scope": "GT albedo + GT material (per-pixel AOVs where present, else material.json) + TRUE lighting (GT envmap through the same GGX prefilter where present) through the same principled shading model: the PSNR ceiling of the model approximations"
+        }
+      }
+    },
+    "albedo": {
+      "pixels": 48760,
+      "views": 20,
+      "hdr_rmse": 0.19553670341629514,
+      "linear_mse": 0.03750419160927981,
+      "linear_psnr_db": 14.25920191177621,
+      "srgb_mse": 0.01423288742809956,
+      "srgb_psnr_db": 18.467069855880318,
+      "psnr_db": 18.467069855880318,
+      "folder": "/scratch/user/franciscotorres2124/research/hktex/experiments/teapot_lit_chrome/albedo",
+      "per_view": {
+        "test_000": {
+          "pixels": 2087,
+          "linear_mse": 0.02899380959570408,
+          "srgb_mse": 0.009549044072628021,
+          "hdr_mse": 0.031783218367790175
+        },
+        "test_001": {
+          "pixels": 2041,
+          "linear_mse": 0.032283078879117966,
+          "srgb_mse": 0.014879469759762287,
+          "hdr_mse": 0.033534963858687095
+        },
+        "test_002": {
+          "pixels": 2265,
+          "linear_mse": 0.03281740844249725,
+          "srgb_mse": 0.00960481632500887,
+          "hdr_mse": 0.03553356299359076
+        },
+        "test_003": {
+          "pixels": 2527,
+          "linear_mse": 0.04415147379040718,
+          "srgb_mse": 0.016029147431254387,
+          "hdr_mse": 0.04534508305576635
+        },
+        "test_004": {
+          "pixels": 2582,
+          "linear_mse": 0.045466698706150055,
+          "srgb_mse": 0.022711195051670074,
+          "hdr_mse": 0.04650850706571097
+        },
+        "test_005": {
+          "pixels": 2278,
+          "linear_mse": 0.03928011655807495,
+          "srgb_mse": 0.012956538237631321,
+          "hdr_mse": 0.04120673419107692
+        },
+        "test_006": {
+          "pixels": 2336,
+          "linear_mse": 0.05206837132573128,
+          "srgb_mse": 0.025733202695846558,
+          "hdr_mse": 0.052195954201405895
+        },
+        "test_007": {
+          "pixels": 2657,
+          "linear_mse": 0.037746530026197433,
+          "srgb_mse": 0.014729809947311878,
+          "hdr_mse": 0.03891337334733046
+        },
+        "test_008": {
+          "pixels": 2626,
+          "linear_mse": 0.04141954705119133,
+          "srgb_mse": 0.013960087671875954,
+          "hdr_mse": 0.04232063548782853
+        },
+        "test_009": {
+          "pixels": 2300,
+          "linear_mse": 0.047994330525398254,
+          "srgb_mse": 0.024531187489628792,
+          "hdr_mse": 0.048272271433410084
+        },
+        "test_010": {
+          "pixels": 2203,
+          "linear_mse": 0.031590983271598816,
+          "srgb_mse": 0.010605553165078163,
+          "hdr_mse": 0.0322233848473818
+        },
+        "test_011": {
+          "pixels": 2474,
+          "linear_mse": 0.039025887846946716,
+          "srgb_mse": 0.013623909093439579,
+          "hdr_mse": 0.03920978522795512
+        },
+        "test_012": {
+          "pixels": 2539,
+          "linear_mse": 0.03321446478366852,
+          "srgb_mse": 0.012869928032159805,
+          "hdr_mse": 0.03353917944072224
+        },
+        "test_013": {
+          "pixels": 2384,
+          "linear_mse": 0.031117543578147888,
+          "srgb_mse": 0.010885273106396198,
+          "hdr_mse": 0.03140299536009648
+        },
+        "test_014": {
+          "pixels": 2395,
+          "linear_mse": 0.03612283989787102,
+          "srgb_mse": 0.01389315165579319,
+          "hdr_mse": 0.03614743261798373
+        },
+        "test_015": {
+          "pixels": 2590,
+          "linear_mse": 0.031480468809604645,
+          "srgb_mse": 0.010697070509195328,
+          "hdr_mse": 0.03158789443575872
+        },
+        "test_016": {
+          "pixels": 2719,
+          "linear_mse": 0.03213970735669136,
+          "srgb_mse": 0.010622607544064522,
+          "hdr_mse": 0.03232200762326214
+        },
+        "test_017": {
+          "pixels": 2625,
+          "linear_mse": 0.03504982590675354,
+          "srgb_mse": 0.011542201042175293,
+          "hdr_mse": 0.03508382583651731
+        },
+        "test_018": {
+          "pixels": 2641,
+          "linear_mse": 0.03552860766649246,
+          "srgb_mse": 0.011891775764524937,
+          "hdr_mse": 0.035590066933794524
+        },
+        "test_019": {
+          "pixels": 2491,
+          "linear_mse": 0.041153840720653534,
+          "srgb_mse": 0.013523655012249947,
+          "hdr_mse": 0.041213965998201964
+        }
+      },
+      "unaligned": {
+        "pixels": 48760,
+        "views": 20,
+        "hdr_rmse": 0.46997600494888575,
+        "linear_mse": 0.22087744881350843,
+        "linear_psnr_db": 6.5584862254325085,
+        "srgb_mse": 0.12182038117878573,
+        "srgb_psnr_db": 9.142800459150092,
+        "psnr_db": 9.142800459150092
+      },
+      "channel_scale": [
+        2.960393582771102,
+        2.960393582771102,
+        2.960393582771102
+      ],
+      "scope": "per-channel least-squares scale c applied to the predicted albedo (albedo*c, lighting/c is the same image)"
+    },
+    "png_folder": "/scratch/user/franciscotorres2124/research/hktex/experiments/chrome_pair_20935711/smoke300/hybrid_train/relighting",
+    "png_layout": "left: prediction, right: ground truth; sRGB-encoded; invalid pixels black",
+    "environment_estimate": {
+      "presets": {
+        "studio": {
+          "source": "GT envmap (area-downsampled to the learned grid)",
+          "relative_l2": 0.44511738690443503,
+          "log_rmse": 0.9412771088667224,
+          "mean_radiance_learned": [
+            0.1334184795707036,
+            0.13221703994919384,
+            0.13106863320835022
+          ],
+          "mean_radiance_gt": [
+            0.1256575936867148,
+            0.12370737828278068,
+            0.12116664245572456
+          ],
+          "prefiltered_relative_l2": {
+            "roughness_0.05": 0.44845859697397844,
+            "roughness_0.10": 0.43380269602233457,
+            "roughness_0.20": 0.35327902454714355,
+            "roughness_0.30": 0.29210452708947715,
+            "roughness_0.50": 0.18159796985987978
+          }
+        }
+      },
+      "gauge_c": 2.960393582771102,
+      "files": "/scratch/user/franciscotorres2124/research/hktex/experiments/chrome_pair_20935711/smoke300/hybrid_train/relighting",
+      "scope": "Learned environment / c (c: base-colour gauge) vs ground truth, solid-angle weighted; prefiltered rows compare GGX-prefiltered lookups (learned map on its own grid, GT on max(learned, eval) resolution) at every learned-grid direction"
+    },
+    "material_pixels": {
+      "channels": {
+        "roughness": {
+          "per_pixel": true,
+          "learned_mean": 0.12173642860183079,
+          "gt_mean": 0.043122884821107474,
+          "mae": 0.094946874011445,
+          "rmse": 0.10508021115438906,
+          "bias": 0.0786135437807233
+        },
+        "metallic": {
+          "per_pixel": true,
+          "learned_mean": 0.9197648309299553,
+          "gt_mean": 0.9999787464236705,
+          "mae": 0.08021391549371519,
+          "rmse": 0.08265265273128804,
+          "bias": -0.08021391549371519
+        },
+        "specular": {
+          "per_pixel": false,
+          "learned_mean": 0.9866732358932495
+        }
+      },
+      "valid_pixels": 48760,
+      "scope": "Test cameras; learned per-pixel channels (sigmoid of material_raw) or global values vs GT AOVs <channel>_128_test.npy (first lit folder / its albedo sibling); specular not gauge-aligned"
+    },
+    "lighting_estimate": {
+      "presets": {
+        "studio": {
+          "terms": [
+            "sky_sh_0",
+            "sky_sh_1",
+            "sky_sh_2",
+            "sky_sh_3",
+            "sky_sh_4",
+            "sky_sh_5",
+            "sky_sh_6",
+            "sky_sh_7",
+            "sky_sh_8"
+          ],
+          "learned_aligned": [
+            [
+              0.45947694237188924,
+              0.457036335868608,
+              0.4539106086894068
+            ],
+            [
+              0.1060805817360282,
+              0.10468729699011328,
+              0.10508101789106582
+            ],
+            [
+              0.05512400160600339,
+              0.04963032659400486,
+              0.04782614158847016
+            ],
+            [
+              -0.031111156640217796,
+              -0.03595338261995437,
+              -0.03391499357708368
+            ],
+            [
+              0.02822353446611329,
+              0.026722333851418357,
+              0.025278049614728036
+            ],
+            [
+              0.062265792712069806,
+              0.0592699602090382,
+              0.05347742576501262
+            ],
+            [
+              -0.04704129204256086,
+              -0.04742048120941662,
+              -0.04629992696179256
+            ],
+            [
+              -0.03638674490361532,
+              -0.040109211929800326,
+              -0.045146961963960966
+            ],
+            [
+              -0.027226756667158028,
+              -0.02183149174637048,
+              -0.017825569077306213
+            ]
+          ],
+          "ground_truth": [
+            [
+              0.4393074345498373,
+              0.4331917218136053,
+              0.4258067220966838
+            ],
+            [
+              0.1671315690084229,
+              0.1687353942640217,
+              0.1735697048497121
+            ],
+            [
+              0.08184815039174992,
+              0.07837077311144354,
+              0.07178432190927145
+            ],
+            [
+              -0.030101541911531603,
+              -0.02994984179157294,
+              -0.02876479578091752
+            ],
+            [
+              0.04516078279230231,
+              0.04403920833938667,
+              0.04281933460706944
+            ],
+            [
+              0.09896904239985438,
+              0.09413762524395336,
+              0.08601544068842551
+            ],
+            [
+              -0.06415657426785049,
+              -0.062224519225523994,
+              -0.05826998571656594
+            ],
+            [
+              -0.03833112828063051,
+              -0.04124202727766091,
+              -0.047239208897073226
+            ],
+            [
+              -0.06407376869008721,
+              -0.06096187737121034,
+              -0.055725844279102855
+            ]
+          ],
+          "sky_relative_l2": 0.18878056451581454,
+          "sky_dc_ratio": [
+            1.0459120566505318,
+            1.0550440205901779,
+            1.0660015099206013
+          ],
+          "lights_relative_l2": [],
+          "light_ratio": [],
+          "shading_map_psnr": {
+            "pixels": 48760,
+            "views": 20,
+            "hdr_rmse": 0.014472676131585647,
+            "linear_mse": 0.0002094583578097423,
+            "linear_psnr_db": 36.789023057337296,
+            "srgb_mse": 0.0006054172903099424,
+            "srgb_psnr_db": 32.1794518004451,
+            "psnr_db": 32.1794518004451
+          },
+          "light_geometry": []
+        }
+      },
+      "channel_scale": [
+        2.960393582771102,
+        2.960393582771102,
+        2.960393582771102
+      ],
+      "scope": "Learned coefficients divided by the albedo alignment scale c vs ground truth; shading_map_psnr compares learned S/c with the ground-truth S on test views (linear values clipped to [0,1] and sRGB).",
+      "shadow_refresh": {
+        "count": 3,
+        "seconds": 0.0005023709964007139,
+        "scope": "Shadow re-traces (train every --visibility-refresh updates, plus test before evaluation); host wall"
+      }
+    }
+  },
+  "forward_only_latency": {
+    "median_seconds": 0.08466411894187331,
+    "samples_seconds": [
+      0.0846370009239763,
+      0.08464364195242524,
+      0.08466411894187331,
+      0.08470667409710586,
+      0.08469425002112985
+    ],
+    "warmup_calls": 1,
+    "profiled": false,
+    "scope": "Held-out camera/sample visibility fixed; fresh source preparation, support, coefficients, material RGB and precomputed shading; excludes raster/target/loss/backward"
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 106.78835450601764
+}

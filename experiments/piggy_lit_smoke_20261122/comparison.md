@@ -1,0 +1,79 @@
+# Original HKTex versus HKS: rasterized camera training
+
+Rasterized camera pixels for both; visibility policy fresh; real screen tiles; no importance pool. Inherited original optimisation loop; native density/optimizers stay original. Requested HKS policies are recorded explicitly. Adaptive sampling and density decisions may diverge after learning diverges. No speedup claim is inferred from these experimental full-training records.
+
+HKS fixed sampling-probability cache: `False`; training plots: `False`.
+
+Conservative support pruning requested: `none` (eligible shapes only).
+
+Corner coefficient execution: `parallel`.
+
+Persistent candidate index: `none`; live coefficients are recomputed.
+
+**Approximation experiment:** strict GPU/eager operator checks remain required. Initial target PSNR may be up to 0.5 dB below native. Final quality and speed are unvalidated until measured.
+
+**Approximate kernel-centric HKS:** source-seeded edge-hop support, 16 hops; strict native-field validation required.
+
+Association: kernel-seeded mesh-edge graph; legacy selector-merge setting is inactive.
+
+Surface adapter: `direct`.
+
+**Explicit shared camera initialization:** native initial positions/face IDs and associated residual/mean colors are copied before any update. All other model fields, RNG, evaluation and fixed assets must match. Rejected proposals are retained.
+
+**Analytic lighting, not ray tracing:** both fields reconstruct sRGB material albedo, then share Lambert/GGX shading in linear radiance, including lit targets and timed forwards. Known light, fixed face normals, roughness/F0; no shadows, indirect light or inverse-light estimation. PSNR reference peak is 1 even when radiance exceeds 1. Do not compare these timings/PSNR with unlit or Mitsuba results.
+Light/material controls: `{"ambient": 0.1, "direction": [0.3, 0.8, 0.6], "intensity": 3.0, "mode": "ggx", "roughness": 0.112565, "specular": 0.04}`.
+
+Triangle rasterization backend: `nvdiffrast`; fresh GPU mode retains visibility on device for HKS. Actual camera tiles, adaptive density and original-loop optimization. Lighting: `ggx`; final quality aggregates recorded held-out views, while initial checks and forward latency use the saved first view.
+
+Visibility: `fresh`; shared target sampling: `gpu`. GPU target times measure host work/enqueue; synchronized whole-run times include completion.
+
+**Experimental adapter:** raw training/quality measurements only; no validated speedup claim. Full checkpoints and manifests are retained for verification.
+
+| Job | Status |
+|---|---|
+| native_verify | failed |
+| hybrid_verify | skipped_after_failure |
+| native_train | skipped_after_failure |
+| hybrid_train | skipped_after_failure |
+
+Failure in native_verify:
+```text
+  File "/scratch/user/franciscotorres2124/research/hktex/splatting_script/experiments/train_surface.py", line 326, in worker
+    trainer.optimise(n_iter=cfg.optim.iters)
+  File "/scratch/user/franciscotorres2124/research/hktex/hktex/trainers/base.py", line 150, in optimise
+    self.data_dependent_initialisation(random_ratio=random_ratio)
+  File "/scratch/user/franciscotorres2124/.conda/envs/hktex/lib/python3.11/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/user/franciscotorres2124/research/hktex/hktex/trainers/uv_texture.py", line 141, in data_dependent_initialisation
+    selected_candidates = np.random.choice(
+                          ^^^^^^^^^^^^^^^^^
+  File "numpy/random/mtrand.pyx", line 1027, in numpy.random.mtrand.RandomState.choice
+ValueError: Fewer non-zero entries in p than size
+```
+
+Final PSNR uses foreground-sample-weighted MSE across heldout_left, heldout_right. Per-view scores remain in result.json; initial gates and forward latency use the saved first view.
+
+| Metric | Original HKTex | Kernel-centric HKS camera pixels |
+|---|---:|---:|
+| Completed updates | N/A | N/A |
+| Final kernel count | N/A | N/A |
+| Original optimise call seconds (includes setup/verification/plots) | N/A | N/A |
+| Training interval seconds (see scope) | N/A | N/A |
+| Forward-only median seconds (fixed input visibility) | N/A | N/A |
+| Complete process wall seconds | N/A | N/A |
+| Worker body seconds (excludes interpreter entry/initial source scan) | N/A | N/A |
+| Last sampled-batch loss | N/A | N/A |
+| Held-out deployed camera PSNR dB | N/A | N/A |
+| Held-out common native-field PSNR dB | N/A | N/A |
+| Peak allocated PyTorch bytes | N/A | N/A |
+| Peak reserved PyTorch bytes | N/A | N/A |
+| Geodesic warning calls | N/A | N/A |
+| Geodesic failed-sample events | N/A | N/A |
+| Tracer avoid_holes (false = boundary stop) | N/A | N/A |
+
+The original loop is inherited. Original optimization policies are the default; custom HKS policies are explicitly labeled when selected. Adaptive importance errors, sampled batches, kernel counts and density decisions can diverge between methods. Training interval starts after initial receipts/gates and the first batch fetch; includes subsequent sampling, logging and original plots when enabled. No lit Mitsuba image rendering is timed. Checkpoints are verification archives, not an implemented resume API.
+
+Geodesic warnings count repeated failed-sample events across whole worker logs, not unique kernels. The original fallback retains failed positions while other updates continue. COMPLETE and finite final parameters do not imply every geodesic movement succeeded. Diagnostic trace-capture timings are not performance evidence.
+
+Sources unchanged during workflow: True.

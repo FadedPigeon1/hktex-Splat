@@ -1,0 +1,520 @@
+{
+  "status": "complete",
+  "backend": "hybrid",
+  "lighting": {
+    "mode": "ggx",
+    "direction": [
+      0.3,
+      0.8,
+      0.6
+    ],
+    "ambient": 0.1,
+    "intensity": 3.0,
+    "roughness": 0.112565,
+    "specular": 0.04,
+    "backend": "auto"
+  },
+  "ray_traced": false,
+  "initial_identity": {
+    "model": "96cee069978ee7e2355989be251f9c795575305170d4c09fed16bf2e3b309d28",
+    "rng": "95ebab9c10de2c0885cadf01c7f213c8fcddb4f65fc55dac17993cd0f9a09a2f",
+    "sampler": "a51ad9ee4c1a460069eb1e05d3a1ed269248ccad439b710ccc2095ab03bd169f",
+    "evaluation": "f5bb05aa4e0d53bcabfad688ce400121367a1a28b8d439ae4f0480282c6033e2"
+  },
+  "completed_updates": 50,
+  "approximation_accepted": true,
+  "gpu_operator_checks_passed": true,
+  "initialization": {
+    "policy": "shared-camera-initial-model",
+    "reference_snapshot": "/scratch/user/franciscotorres2124/research/hktex/experiments/teapot_exitfix_test/hybrid_verify/initial.pt",
+    "model_before_sha256": "96cee069978ee7e2355989be251f9c795575305170d4c09fed16bf2e3b309d28",
+    "copied_fields": [],
+    "model_after_sha256": "96cee069978ee7e2355989be251f9c795575305170d4c09fed16bf2e3b309d28"
+  },
+  "original_optimise_call_seconds": 65.89410537295043,
+  "memory": {
+    "allocated_bytes": 773490176,
+    "reserved_bytes": 1505755136,
+    "scope": "Training after initial gates, before held-out evaluation/forward latency; PyTorch allocator only"
+  },
+  "final_kernel_count": 5000,
+  "kernel_count_trajectory": [
+    {
+      "step": 0,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 1,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 2,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 3,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 4,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 5,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 6,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 7,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 8,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 9,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 10,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 11,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 12,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 13,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 14,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 15,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 16,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 17,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 18,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 19,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 20,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 21,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 22,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 23,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 24,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 25,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 26,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 27,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 28,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 29,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 30,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 31,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 32,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 33,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 34,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 35,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 36,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 37,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 38,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 39,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 40,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 41,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 42,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 43,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 44,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 45,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 46,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 47,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 48,
+      "before": 5000,
+      "after": 5000
+    },
+    {
+      "step": 49,
+      "before": 5000,
+      "after": 5000
+    }
+  ],
+  "density_parameter_change_steps": [],
+  "density_parameter_replacement_steps": [],
+  "optimizer_bindings_verified": true,
+  "controls_sha256": "57df6e8b7cad5108ec4fcc6d8f28963bed23cf7fe47354ba779e3c4f7049000c",
+  "initial_snapshot_verified": true,
+  "performance_claim_validated": false,
+  "diagnostic_unvalidated": false,
+  "strict_render_gate_passed": false,
+  "diagnostic_render_variation_accepted": false,
+  "fixed_tensor_versions_verified": true,
+  "final_parameter_health": {
+    "_mean_colour": {
+      "shape": [
+        1,
+        3
+      ],
+      "finite": true
+    },
+    "_kernel_colours": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    },
+    "_angles": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_anisotropies": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_thresholds": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_sharpnesses": {
+      "shape": [
+        5000
+      ],
+      "finite": true
+    },
+    "_kernel_locations": {
+      "shape": [
+        5000,
+        3
+      ],
+      "finite": true
+    }
+  },
+  "tracer_policy": {
+    "type": "modules.gpu-geodesic-tracer",
+    "avoid_holes": false,
+    "max_iterations": 9223372036854775807
+  },
+  "trace_diagnostics": null,
+  "stage_profile": null,
+  "surface_optimization": {
+    "association": "kernel_footprint_splat",
+    "footprint_tau": 0.01,
+    "support_hops": 16,
+    "approximate": true,
+    "support_rebuild": "every_forward",
+    "fixed_connectivity_reused": true
+  },
+  "supervision": "camera",
+  "raster_backend": "nvdiffrast",
+  "raster_near": 0.01,
+  "support_pruning": "none",
+  "corner_evaluation": "shared",
+  "association_cache": "none",
+  "occupancy_threshold": 0,
+  "support_domain": "footprint",
+  "footprint_tau": 0.01,
+  "footprint_rgb_tol": 0.001,
+  "footprint_weight_floor": 0.0,
+  "surface_support_hops": 16,
+  "allow_native_approximation": true,
+  "max_initial_psnr_drop_db": 0.5,
+  "device_visibility": true,
+  "batch_identity_scope": "camera metadata only; no per-step pixel fingerprint",
+  "raster_validation": {
+    "passed": true,
+    "interior_samples": 201,
+    "bary_max_abs": 1.1367979202425715e-07,
+    "scope": "32-square synthetic GPU setup check; raster edges are not bit-exact CPU coverage"
+  },
+  "hks_raster_io": "fused",
+  "visibility": "fresh",
+  "camera_geometry_builds": 0,
+  "camera_geometry_hits": 0,
+  "camera_workload": {
+    "visible_pixels": 4939,
+    "visible_triangles": 3440,
+    "pixels_per_triangle": 1.4357558139534883,
+    "screen_tiles": 256,
+    "scope": "Most recent HKS camera frame; not a whole-run average"
+  },
+  "occupancy_stats": null,
+  "camera_selector_stats": {
+    "backend": "kernel_footprint",
+    "approximate": true,
+    "source_count": 5000,
+    "retained_pairs": 1195535,
+    "visible_faces": 3440,
+    "weight_floor": 0.0,
+    "maximum_face_support": 518,
+    "footprint_radius": 0.15174267998799962,
+    "footprint_tau": 0.01,
+    "dynamic_topology_policy": "fresh_kernel_footprint_each_forward",
+    "support_engine": "kernel_footprint_triangle_balls",
+    "influence_bound": "Gaussian attenuation < tau outside each footprint; no KNN rank cutoff"
+  },
+  "target_sampling": "gpu",
+  "target_texture_validation": {
+    "passed": true,
+    "exact": true,
+    "materials": 1,
+    "device": "cuda:0",
+    "scope": "Setup nearest-texel lookup check; UV interpolation remains the original NumPy einsum",
+    "device_interpolation": {
+      "passed": true,
+      "exact": true,
+      "samples": 1024,
+      "scope": "First bounded device frame sample; not an exhaustive texel-boundary proof"
+    }
+  },
+  "target_texture_device_bytes": 4231920,
+  "target_timing_scope": "Host UV/target preparation and GPU enqueue; CUDA completion is covered by synchronized training/worker times",
+  "camera_data_stats": {
+    "frames": 50,
+    "raster_seconds": 0.03040556376799941,
+    "target_seconds": 0.2075354519765824,
+    "raster_calls": 50,
+    "visibility_hits": 0,
+    "visibility_invalidations": 0,
+    "visibility_bytes": 0
+  },
+  "sampling_probability_cache": false,
+  "startup_wall_seconds": {
+    "imports_cuda_config": 213.20980766997673,
+    "seed_and_mesh_data_setup": 0.31715012807399035,
+    "sampler_cache_setup": 4.101015640888363,
+    "trainer_model_and_spectral_setup": 7.302714649122208,
+    "controls_provenance_and_final_gpu_wait": 1.3238484458997846
+  },
+  "loop_before_receipt_seconds": 0.24270252091810107,
+  "initial_receipt_and_gates_seconds": 61.85783304506913,
+  "density_policy": "original",
+  "optimizer_policy": "original",
+  "density_configuration": [],
+  "density_events": [],
+  "training_plots": false,
+  "scope": "Camera rasterization (policy fresh), target lookup, image-space forward/backward, adaptive density and optimization. Complete worker includes setup/evaluation/saving; first frame and initial gates precede training interval. Shared analytic ggx lighting; linear radiance, known lights, no shadows or indirect light. Not ray traced.",
+  "training_interval_seconds": 3.7934751010034233,
+  "loop_setup_and_initial_gates_seconds": 62.100630811881274,
+  "final_loss": 0.20695777237415314,
+  "batch_sequence_sha256": "6847e7a13f2a1343be035a9bc6e4df466f95044d3f081ae9a9215ee888f75c90",
+  "final_model_sha256": "54335f628a20b71b54fd0a45ee70944ece642ac5ae671767703a19ce85fdff2b",
+  "final_checkpoint_sha256": "9e636529e7a4c40888d0c74378d0eae79b4ba8a2a1e2c87e7c644d07d5d616ec",
+  "heldout_surface_quality": {
+    "native_field": {
+      "mse": 0.07160289968388409,
+      "psnr_db": 11.450693898260738,
+      "exact_match": false,
+      "per_view": {
+        "heldout_left": {
+          "mse": 0.05052602291107178,
+          "psnr_db": 12.96484885330976,
+          "pixels": 4867,
+          "values": 14601
+        },
+        "heldout_right": {
+          "mse": 0.10747043788433075,
+          "psnr_db": 9.687109816025671,
+          "pixels": 2860,
+          "values": 8580
+        }
+      },
+      "scope": "Foreground-sample-weighted MSE across recorded held-out views of the same mesh; linear radiance; PSNR reference peak=1",
+      "reference_peak": 1.0
+    },
+    "trained_backend": {
+      "mse": 0.07104076938063651,
+      "psnr_db": 11.484923437390904,
+      "exact_match": false,
+      "per_view": {
+        "heldout_left": {
+          "mse": 0.050171222537755966,
+          "psnr_db": 12.995453162548383,
+          "pixels": 4867,
+          "values": 14601
+        },
+        "heldout_right": {
+          "mse": 0.10655548423528671,
+          "psnr_db": 9.72424192952797,
+          "pixels": 2860,
+          "values": 8580
+        }
+      },
+      "scope": "Foreground-sample-weighted MSE across recorded held-out views of the same mesh; linear radiance; PSNR reference peak=1",
+      "reference_peak": 1.0
+    }
+  },
+  "forward_only_latency": {
+    "median_seconds": 0.007844840874895453,
+    "samples_seconds": [
+      0.007863560924306512,
+      0.007829280104488134,
+      0.007844840874895453,
+      0.007818313082680106,
+      0.007870191941037774
+    ],
+    "warmup_calls": 1,
+    "profiled": false,
+    "scope": "Held-out camera/sample visibility fixed; fresh source preparation, support, coefficients, material RGB and ggx shading; excludes raster/target/loss/backward"
+  },
+  "sources_unchanged_during_run": true,
+  "assets_unchanged_during_run": true,
+  "worker_wall_seconds": 296.3535335229244
+}

@@ -1,0 +1,875 @@
+{
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "protocol": {
+    "config": "/scratch/user/franciscotorres2124/research/hktex/configs/multiview_hktex_knn_ray_small.yaml",
+    "renderer_config": "/scratch/user/franciscotorres2124/research/hktex/configs/render_ray.yaml",
+    "mesh": "/scratch/user/franciscotorres2124/research/hktex/data/converse/prepared/converse__free.glb",
+    "camera_protocol": "author-orbit",
+    "cameras": null,
+    "orbit_train_views": null,
+    "orbit_heldout_views": null,
+    "resolution": 256,
+    "kernels": 5000,
+    "iterations": 3840,
+    "batch_rays": 1024,
+    "eval_every": 960,
+    "eval_batch_rays": 256,
+    "profile_start": 0,
+    "profile_steps": 0,
+    "target_spp": 32,
+    "target_psnr": 20.0,
+    "author_image_metrics": false,
+    "hks_lighting": "mitsuba-environment",
+    "timing_only": false,
+    "independent_density": false,
+    "boundary_stop": false,
+    "hks_loss_floor": 1e-06,
+    "max_buffer_mib": 8192,
+    "max_contributions": 268435456,
+    "skip_native": false,
+    "loss_space": "author",
+    "hks_support_domain": "footprint",
+    "near": 0.01,
+    "seed": 0,
+    "output": "experiments/ray_training_author_main",
+    "execute": true
+  },
+  "setup_seconds": 274.83425650093704,
+  "hks_setup_seconds": 14.586505817016587,
+  "native_training_spp": 8,
+  "learning_rate_schedule": [
+    {
+      "optimizer": "Adam",
+      "scheduler": "StepLR",
+      "parameter": "step_size",
+      "original_epochs": 15,
+      "benchmark_updates": 960
+    },
+    {
+      "optimizer": "GeodesicOpt",
+      "scheduler": "CosineAnnealingLR",
+      "parameter": "T_max",
+      "original_epochs": 60,
+      "benchmark_updates": 3840
+    }
+  ],
+  "hks_support": {
+    "backend": "kernel_footprint",
+    "approximate": true,
+    "source_count": 4234,
+    "retained_pairs": 3725210,
+    "visible_faces": 6665,
+    "weight_floor": 0.0,
+    "maximum_face_support": 1020,
+    "footprint_radius": 0.15174267998799962,
+    "footprint_tau": 0.01,
+    "dynamic_topology_policy": "fresh_kernel_footprint_each_forward",
+    "support_engine": "kernel_footprint_triangle_balls",
+    "influence_bound": "Gaussian attenuation < tau outside each footprint; no KNN rank cutoff"
+  },
+  "target_noise": {
+    "spp": 32,
+    "independent_render_pair_mse": 0.003648015169935526,
+    "independent_render_pair_psnr_db": 24.379433643662118,
+    "per_render_noise_variance": 0.001824007584967763,
+    "scope": "Held-out targets re-rendered with a different seed; native evaluation renders use the same spp"
+  },
+  "loss_space": {
+    "mode": "author",
+    "author_tone_map": true,
+    "clipped": true
+  },
+  "native_evaluation_spp": 32,
+  "initial_state_sha256": "2e95db9841a15a4f0bb37f42b2b553f05a51ed92684a0a43e2f0df7e37ba613f",
+  "shared_targets_sha256": "4ad1f02859efe12ec7588e0c4b4dcc832c627dcd3392026214552e3c8b5b939c",
+  "frames": [
+    {
+      "view": "orbit_train_00",
+      "pixels": 6094,
+      "raster_only": 2,
+      "aligned_pixels": 5616,
+      "excluded_from_quality": 478,
+      "matching_faces": 5616,
+      "matching_positions": 5652,
+      "max_hit_position_difference": 3.2708048820495605e-06,
+      "max_projection_error": 0.00714951753616333,
+      "sampled_pixels": 5616,
+      "pool_pixels": 5616
+    },
+    {
+      "view": "orbit_train_01",
+      "pixels": 7651,
+      "raster_only": 3,
+      "aligned_pixels": 7151,
+      "excluded_from_quality": 500,
+      "matching_faces": 7151,
+      "matching_positions": 7199,
+      "max_hit_position_difference": 9.715557098388672e-06,
+      "max_projection_error": 0.004561305046081543,
+      "sampled_pixels": 7151,
+      "pool_pixels": 7151
+    },
+    {
+      "view": "orbit_train_02",
+      "pixels": 8284,
+      "raster_only": 1,
+      "aligned_pixels": 7875,
+      "excluded_from_quality": 409,
+      "matching_faces": 7875,
+      "matching_positions": 7916,
+      "max_hit_position_difference": 9.119510650634766e-06,
+      "max_projection_error": 0.0039253681898117065,
+      "sampled_pixels": 7875,
+      "pool_pixels": 7875
+    },
+    {
+      "view": "orbit_train_03",
+      "pixels": 8106,
+      "raster_only": 1,
+      "aligned_pixels": 7700,
+      "excluded_from_quality": 406,
+      "matching_faces": 7700,
+      "matching_positions": 7731,
+      "max_hit_position_difference": 2.205371856689453e-06,
+      "max_projection_error": 0.0028991103172302246,
+      "sampled_pixels": 7700,
+      "pool_pixels": 7700
+    },
+    {
+      "view": "orbit_train_04",
+      "pixels": 6785,
+      "raster_only": 4,
+      "aligned_pixels": 6296,
+      "excluded_from_quality": 489,
+      "matching_faces": 6296,
+      "matching_positions": 6348,
+      "max_hit_position_difference": 9.417533874511719e-06,
+      "max_projection_error": 0.003917098045349121,
+      "sampled_pixels": 6296,
+      "pool_pixels": 6296
+    },
+    {
+      "view": "orbit_train_05",
+      "pixels": 11066,
+      "raster_only": 3,
+      "aligned_pixels": 10522,
+      "excluded_from_quality": 544,
+      "matching_faces": 10522,
+      "matching_positions": 10571,
+      "max_hit_position_difference": 2.5033950805664062e-06,
+      "max_projection_error": 0.007128715515136719,
+      "sampled_pixels": 10522,
+      "pool_pixels": 10522
+    },
+    {
+      "view": "orbit_train_06",
+      "pixels": 11648,
+      "raster_only": 3,
+      "aligned_pixels": 11195,
+      "excluded_from_quality": 453,
+      "matching_faces": 11195,
+      "matching_positions": 11240,
+      "max_hit_position_difference": 6.258487701416016e-06,
+      "max_projection_error": 0.01732456684112549,
+      "sampled_pixels": 11195,
+      "pool_pixels": 11195
+    },
+    {
+      "view": "orbit_train_07",
+      "pixels": 9825,
+      "raster_only": 7,
+      "aligned_pixels": 9244,
+      "excluded_from_quality": 581,
+      "matching_faces": 9244,
+      "matching_positions": 9307,
+      "max_hit_position_difference": 6.258487701416016e-06,
+      "max_projection_error": 0.015803635120391846,
+      "sampled_pixels": 9244,
+      "pool_pixels": 9244
+    },
+    {
+      "view": "orbit_train_08",
+      "pixels": 11854,
+      "raster_only": 5,
+      "aligned_pixels": 11328,
+      "excluded_from_quality": 526,
+      "matching_faces": 11328,
+      "matching_positions": 11383,
+      "max_hit_position_difference": 4.291534423828125e-06,
+      "max_projection_error": 0.007434964179992676,
+      "sampled_pixels": 11328,
+      "pool_pixels": 11328
+    },
+    {
+      "view": "orbit_train_09",
+      "pixels": 10644,
+      "raster_only": 3,
+      "aligned_pixels": 10103,
+      "excluded_from_quality": 541,
+      "matching_faces": 10103,
+      "matching_positions": 10178,
+      "max_hit_position_difference": 3.546476364135742e-06,
+      "max_projection_error": 0.007748603820800781,
+      "sampled_pixels": 10103,
+      "pool_pixels": 10103
+    },
+    {
+      "view": "orbit_train_10",
+      "pixels": 12173,
+      "raster_only": 4,
+      "aligned_pixels": 11621,
+      "excluded_from_quality": 552,
+      "matching_faces": 11621,
+      "matching_positions": 11677,
+      "max_hit_position_difference": 3.039836883544922e-06,
+      "max_projection_error": 0.009747684001922607,
+      "sampled_pixels": 11621,
+      "pool_pixels": 11621
+    },
+    {
+      "view": "orbit_train_11",
+      "pixels": 12119,
+      "raster_only": 7,
+      "aligned_pixels": 11589,
+      "excluded_from_quality": 530,
+      "matching_faces": 11589,
+      "matching_positions": 11643,
+      "max_hit_position_difference": 1.55717134475708e-06,
+      "max_projection_error": 0.005344092845916748,
+      "sampled_pixels": 11589,
+      "pool_pixels": 11589
+    },
+    {
+      "view": "orbit_train_12",
+      "pixels": 7254,
+      "raster_only": 4,
+      "aligned_pixels": 6887,
+      "excluded_from_quality": 367,
+      "matching_faces": 6887,
+      "matching_positions": 6914,
+      "max_hit_position_difference": 3.1441450119018555e-06,
+      "max_projection_error": 0.005863681435585022,
+      "sampled_pixels": 6887,
+      "pool_pixels": 6887
+    },
+    {
+      "view": "orbit_train_13",
+      "pixels": 11484,
+      "raster_only": 3,
+      "aligned_pixels": 11004,
+      "excluded_from_quality": 480,
+      "matching_faces": 11004,
+      "matching_positions": 11051,
+      "max_hit_position_difference": 2.4586915969848633e-06,
+      "max_projection_error": 0.012584924697875977,
+      "sampled_pixels": 11004,
+      "pool_pixels": 11004
+    },
+    {
+      "view": "orbit_train_14",
+      "pixels": 9330,
+      "raster_only": 1,
+      "aligned_pixels": 8953,
+      "excluded_from_quality": 377,
+      "matching_faces": 8953,
+      "matching_positions": 8989,
+      "max_hit_position_difference": 7.68899917602539e-06,
+      "max_projection_error": 0.003579556941986084,
+      "sampled_pixels": 8953,
+      "pool_pixels": 8953
+    },
+    {
+      "view": "orbit_train_15",
+      "pixels": 11587,
+      "raster_only": 3,
+      "aligned_pixels": 11004,
+      "excluded_from_quality": 583,
+      "matching_faces": 11004,
+      "matching_positions": 11073,
+      "max_hit_position_difference": 3.0249357223510742e-06,
+      "max_projection_error": 0.01243889331817627,
+      "sampled_pixels": 11004,
+      "pool_pixels": 11004
+    },
+    {
+      "view": "orbit_heldout_00",
+      "pixels": 7632,
+      "raster_only": 6,
+      "aligned_pixels": 7104,
+      "excluded_from_quality": 528,
+      "matching_faces": 7104,
+      "matching_positions": 7152,
+      "max_hit_position_difference": 3.933906555175781e-06,
+      "max_projection_error": 0.004968404769897461,
+      "sampled_pixels": 7104
+    },
+    {
+      "view": "orbit_heldout_01",
+      "pixels": 11866,
+      "raster_only": 4,
+      "aligned_pixels": 11300,
+      "excluded_from_quality": 566,
+      "matching_faces": 11300,
+      "matching_positions": 11372,
+      "max_hit_position_difference": 3.084540367126465e-06,
+      "max_projection_error": 0.007181286811828613,
+      "sampled_pixels": 11300
+    },
+    {
+      "view": "orbit_heldout_02",
+      "pixels": 6031,
+      "raster_only": 7,
+      "aligned_pixels": 5564,
+      "excluded_from_quality": 467,
+      "matching_faces": 5564,
+      "matching_positions": 5602,
+      "max_hit_position_difference": 3.0994415283203125e-06,
+      "max_projection_error": 0.008549336344003677,
+      "sampled_pixels": 5564
+    },
+    {
+      "view": "orbit_heldout_03",
+      "pixels": 10158,
+      "raster_only": 2,
+      "aligned_pixels": 9620,
+      "excluded_from_quality": 538,
+      "matching_faces": 9620,
+      "matching_positions": 9665,
+      "max_hit_position_difference": 5.492940545082092e-06,
+      "max_projection_error": 0.008993268013000488,
+      "sampled_pixels": 9620
+    },
+    {
+      "view": "orbit_heldout_04",
+      "pixels": 12508,
+      "raster_only": 7,
+      "aligned_pixels": 12006,
+      "excluded_from_quality": 502,
+      "matching_faces": 12006,
+      "matching_positions": 12074,
+      "max_hit_position_difference": 2.7418136596679688e-06,
+      "max_projection_error": 0.009978055953979492,
+      "sampled_pixels": 12006
+    }
+  ],
+  "methods": {
+    "Original Mitsuba HKTex": [
+      {
+        "update": 0,
+        "training_seconds": 1.0349865750176832,
+        "evaluation_seconds": 262.63468374998774,
+        "psnr_db": 7.2409569206922795,
+        "kernels": 5000,
+        "density_events": [],
+        "views": {
+          "orbit_heldout_00": {
+            "psnr_db": 6.644218088151936,
+            "pixels": 7104,
+            "forward_seconds": 213.49088403605856
+          },
+          "orbit_heldout_01": {
+            "psnr_db": 7.804095036607526,
+            "pixels": 11300,
+            "forward_seconds": 16.03557050495874
+          },
+          "orbit_heldout_02": {
+            "psnr_db": 7.029364647514399,
+            "pixels": 5564,
+            "forward_seconds": 6.845602112007327
+          },
+          "orbit_heldout_03": {
+            "psnr_db": 6.891921832412889,
+            "pixels": 9620,
+            "forward_seconds": 11.679389364086092
+          },
+          "orbit_heldout_04": {
+            "psnr_db": 7.5230276884871214,
+            "pixels": 12006,
+            "forward_seconds": 14.558642465039156
+          }
+        },
+        "learning_rates": [
+          [
+            0.0001067453761784297,
+            0.03658015956011073,
+            0.03325399890195156,
+            0.001705226713736722,
+            0.0012038097324277243,
+            0.0013574248979229993
+          ],
+          [
+            0.06296966780159097
+          ]
+        ]
+      },
+      {
+        "update": 960,
+        "training_seconds": 1091.986254430958,
+        "evaluation_seconds": 316.2367946479935,
+        "psnr_db": 18.601426423386187,
+        "kernels": 5000,
+        "density_events": [],
+        "views": {
+          "orbit_heldout_00": {
+            "psnr_db": 18.132286057229617,
+            "pixels": 7104,
+            "forward_seconds": 8.187190733035095
+          },
+          "orbit_heldout_01": {
+            "psnr_db": 19.340944391277667,
+            "pixels": 11300,
+            "forward_seconds": 13.43549558101222
+          },
+          "orbit_heldout_02": {
+            "psnr_db": 17.78188487875394,
+            "pixels": 5564,
+            "forward_seconds": 6.509074846981093
+          },
+          "orbit_heldout_03": {
+            "psnr_db": 18.13697639633898,
+            "pixels": 9620,
+            "forward_seconds": 11.236220575985499
+          },
+          "orbit_heldout_04": {
+            "psnr_db": 19.092049269077368,
+            "pixels": 12006,
+            "forward_seconds": 13.918660274939612
+          }
+        },
+        "learning_rates": [
+          [
+            5.337268808921485e-05,
+            0.018290079780055365,
+            0.01662699945097578,
+            0.000852613356868361,
+            0.0006019048662138621,
+            0.0006787124489614996
+          ],
+          [
+            0.05374798810124094
+          ]
+        ]
+      },
+      {
+        "update": 1920,
+        "training_seconds": 2098.779321986949,
+        "evaluation_seconds": 372.9698612240609,
+        "psnr_db": 19.28560333348244,
+        "kernels": 5000,
+        "density_events": [],
+        "views": {
+          "orbit_heldout_00": {
+            "psnr_db": 18.8320968159608,
+            "pixels": 7104,
+            "forward_seconds": 9.135178097058088
+          },
+          "orbit_heldout_01": {
+            "psnr_db": 20.021929603922096,
+            "pixels": 11300,
+            "forward_seconds": 15.959224310936406
+          },
+          "orbit_heldout_02": {
+            "psnr_db": 18.518353971955698,
+            "pixels": 5564,
+            "forward_seconds": 6.457073551020585
+          },
+          "orbit_heldout_03": {
+            "psnr_db": 18.771587382806885,
+            "pixels": 9620,
+            "forward_seconds": 11.09118413401302
+          },
+          "orbit_heldout_04": {
+            "psnr_db": 19.78475140320823,
+            "pixels": 12006,
+            "forward_seconds": 13.727056433912367
+          }
+        },
+        "learning_rates": [
+          [
+            2.6686344044607424e-05,
+            0.009145039890027682,
+            0.00831349972548789,
+            0.0004263066784341805,
+            0.00030095243310693107,
+            0.0003393562244807498
+          ],
+          [
+            0.0314848839007955
+          ]
+        ]
+      },
+      {
+        "update": 2880,
+        "training_seconds": 3144.7394347209483,
+        "evaluation_seconds": 425.29648093506694,
+        "psnr_db": 19.514837099905023,
+        "kernels": 4229,
+        "density_events": [
+          {
+            "update": 1921,
+            "before": 5000,
+            "after": 4229
+          }
+        ],
+        "views": {
+          "orbit_heldout_00": {
+            "psnr_db": 19.047581073164995,
+            "pixels": 7104,
+            "forward_seconds": 8.116222187061794
+          },
+          "orbit_heldout_01": {
+            "psnr_db": 20.261656572136467,
+            "pixels": 11300,
+            "forward_seconds": 13.364878415013663
+          },
+          "orbit_heldout_02": {
+            "psnr_db": 18.741414393933507,
+            "pixels": 5564,
+            "forward_seconds": 6.353156083961949
+          },
+          "orbit_heldout_03": {
+            "psnr_db": 19.003374571389177,
+            "pixels": 9620,
+            "forward_seconds": 10.917073679971509
+          },
+          "orbit_heldout_04": {
+            "psnr_db": 20.016042351083343,
+            "pixels": 12006,
+            "forward_seconds": 13.554934976040386
+          }
+        },
+        "learning_rates": [
+          [
+            1.3343172022303712e-05,
+            0.004572519945013841,
+            0.004156749862743945,
+            0.00021315333921709026,
+            0.00015047621655346554,
+            0.0001696781122403749
+          ],
+          [
+            0.00922177970034998
+          ]
+        ]
+      },
+      {
+        "update": 3840,
+        "training_seconds": 4142.7669712029165,
+        "evaluation_seconds": 480.2360225691227,
+        "psnr_db": 19.632942860427136,
+        "kernels": 4229,
+        "density_events": [
+          {
+            "update": 1921,
+            "before": 5000,
+            "after": 4229
+          }
+        ],
+        "views": {
+          "orbit_heldout_00": {
+            "psnr_db": 19.09781373291484,
+            "pixels": 7104,
+            "forward_seconds": 8.373569415998645
+          },
+          "orbit_heldout_01": {
+            "psnr_db": 20.39046392645822,
+            "pixels": 11300,
+            "forward_seconds": 13.481726060039364
+          },
+          "orbit_heldout_02": {
+            "psnr_db": 18.851009135777797,
+            "pixels": 5564,
+            "forward_seconds": 6.599596743006259
+          },
+          "orbit_heldout_03": {
+            "psnr_db": 19.157048529350835,
+            "pixels": 9620,
+            "forward_seconds": 11.424200445995666
+          },
+          "orbit_heldout_04": {
+            "psnr_db": 20.14470025026585,
+            "pixels": 12006,
+            "forward_seconds": 14.073054550099187
+          }
+        },
+        "learning_rates": [
+          [
+            6.671586011151856e-06,
+            0.0022862599725069206,
+            0.0020783749313719726,
+            0.00010657666960854513,
+            7.523810827673277e-05,
+            8.483905612018745e-05
+          ],
+          [
+            1e-07
+          ]
+        ],
+        "torch_peak_memory": {
+          "allocated_bytes": 22082805248,
+          "reserved_bytes": 22095593472
+        }
+      }
+    ],
+    "Lit HKS": [
+      {
+        "update": 0,
+        "training_seconds": 5.591206718236208e-05,
+        "evaluation_seconds": 86.45053916994948,
+        "psnr_db": 7.286455191051847,
+        "kernels": 5000,
+        "density_events": [],
+        "views": {
+          "orbit_heldout_00": {
+            "psnr_db": 6.740401979338749,
+            "pixels": 7104,
+            "forward_seconds": 86.30416992295068
+          },
+          "orbit_heldout_01": {
+            "psnr_db": 7.821226370698504,
+            "pixels": 11300,
+            "forward_seconds": 0.03946070303209126
+          },
+          "orbit_heldout_02": {
+            "psnr_db": 7.1203769061593984,
+            "pixels": 5564,
+            "forward_seconds": 0.02890260296408087
+          },
+          "orbit_heldout_03": {
+            "psnr_db": 6.9310145828150205,
+            "pixels": 9620,
+            "forward_seconds": 0.03891541692428291
+          },
+          "orbit_heldout_04": {
+            "psnr_db": 7.539656961565035,
+            "pixels": 12006,
+            "forward_seconds": 0.03855424502398819
+          }
+        },
+        "learning_rates": [
+          [
+            0.0001067453761784297,
+            0.03658015956011073,
+            0.03325399890195156,
+            0.001705226713736722,
+            0.0012038097324277243,
+            0.0013574248979229993
+          ],
+          [
+            0.06296966780159097
+          ]
+        ]
+      },
+      {
+        "update": 960,
+        "training_seconds": 28.95337064412888,
+        "evaluation_seconds": 86.58940462290775,
+        "psnr_db": 19.75619921871318,
+        "kernels": 5000,
+        "density_events": [],
+        "views": {
+          "orbit_heldout_00": {
+            "psnr_db": 18.977589179824538,
+            "pixels": 7104,
+            "forward_seconds": 0.02826360403560102
+          },
+          "orbit_heldout_01": {
+            "psnr_db": 20.666162527197454,
+            "pixels": 11300,
+            "forward_seconds": 0.028135985950939357
+          },
+          "orbit_heldout_02": {
+            "psnr_db": 18.421575520084687,
+            "pixels": 5564,
+            "forward_seconds": 0.022601858945563436
+          },
+          "orbit_heldout_03": {
+            "psnr_db": 19.533798014987173,
+            "pixels": 9620,
+            "forward_seconds": 0.030113492044620216
+          },
+          "orbit_heldout_04": {
+            "psnr_db": 20.447199221146942,
+            "pixels": 12006,
+            "forward_seconds": 0.029311125981621444
+          }
+        },
+        "learning_rates": [
+          [
+            5.337268808921485e-05,
+            0.018290079780055365,
+            0.01662699945097578,
+            0.000852613356868361,
+            0.0006019048662138621,
+            0.0006787124489614996
+          ],
+          [
+            0.05374798810124094
+          ]
+        ]
+      },
+      {
+        "update": 1920,
+        "training_seconds": 43.25217292516027,
+        "evaluation_seconds": 86.72863847692497,
+        "psnr_db": 20.447209913936515,
+        "kernels": 5000,
+        "density_events": [],
+        "views": {
+          "orbit_heldout_00": {
+            "psnr_db": 19.85706394887456,
+            "pixels": 7104,
+            "forward_seconds": 0.02827927900943905
+          },
+          "orbit_heldout_01": {
+            "psnr_db": 21.166274761381878,
+            "pixels": 11300,
+            "forward_seconds": 0.028166541014797986
+          },
+          "orbit_heldout_02": {
+            "psnr_db": 19.41222638916848,
+            "pixels": 5564,
+            "forward_seconds": 0.0226475540548563
+          },
+          "orbit_heldout_03": {
+            "psnr_db": 20.1438635289905,
+            "pixels": 9620,
+            "forward_seconds": 0.0301896600285545
+          },
+          "orbit_heldout_04": {
+            "psnr_db": 21.028061117485308,
+            "pixels": 12006,
+            "forward_seconds": 0.02949756709858775
+          }
+        },
+        "learning_rates": [
+          [
+            2.6686344044607424e-05,
+            0.009145039890027682,
+            0.00831349972548789,
+            0.0004263066784341805,
+            0.00030095243310693107,
+            0.0003393562244807498
+          ],
+          [
+            0.0314848839007955
+          ]
+        ]
+      },
+      {
+        "update": 2880,
+        "training_seconds": 73.39847344113514,
+        "evaluation_seconds": 86.85557449189946,
+        "psnr_db": 20.626244934280685,
+        "kernels": 4234,
+        "density_events": [
+          {
+            "update": 1921,
+            "before": 5000,
+            "after": 4234
+          }
+        ],
+        "views": {
+          "orbit_heldout_00": {
+            "psnr_db": 19.995527939326443,
+            "pixels": 7104,
+            "forward_seconds": 0.02631302608642727
+          },
+          "orbit_heldout_01": {
+            "psnr_db": 21.384578400935514,
+            "pixels": 11300,
+            "forward_seconds": 0.025264711934141815
+          },
+          "orbit_heldout_02": {
+            "psnr_db": 19.503402296465147,
+            "pixels": 5564,
+            "forward_seconds": 0.021345886052586138
+          },
+          "orbit_heldout_03": {
+            "psnr_db": 20.35107026255384,
+            "pixels": 9620,
+            "forward_seconds": 0.02723829902242869
+          },
+          "orbit_heldout_04": {
+            "psnr_db": 21.23521938119264,
+            "pixels": 12006,
+            "forward_seconds": 0.026362700969912112
+          }
+        },
+        "learning_rates": [
+          [
+            1.3343172022303712e-05,
+            0.004572519945013841,
+            0.004156749862743945,
+            0.00021315333921709026,
+            0.00015047621655346554,
+            0.0001696781122403749
+          ],
+          [
+            0.00922177970034998
+          ]
+        ]
+      },
+      {
+        "update": 3840,
+        "training_seconds": 87.21561854111496,
+        "evaluation_seconds": 87.12199890392367,
+        "psnr_db": 20.684659217972474,
+        "kernels": 4234,
+        "density_events": [
+          {
+            "update": 1921,
+            "before": 5000,
+            "after": 4234
+          }
+        ],
+        "views": {
+          "orbit_heldout_00": {
+            "psnr_db": 20.046936494521294,
+            "pixels": 7104,
+            "forward_seconds": 0.026133776060305536
+          },
+          "orbit_heldout_01": {
+            "psnr_db": 21.439991095192102,
+            "pixels": 11300,
+            "forward_seconds": 0.025300954934209585
+          },
+          "orbit_heldout_02": {
+            "psnr_db": 19.576183124266148,
+            "pixels": 5564,
+            "forward_seconds": 0.02134917106013745
+          },
+          "orbit_heldout_03": {
+            "psnr_db": 20.41717556962981,
+            "pixels": 9620,
+            "forward_seconds": 0.027280076988972723
+          },
+          "orbit_heldout_04": {
+            "psnr_db": 21.284441977745153,
+            "pixels": 12006,
+            "forward_seconds": 0.026329725980758667
+          }
+        },
+        "learning_rates": [
+          [
+            6.671586011151856e-06,
+            0.0022862599725069206,
+            0.0020783749313719726,
+            0.00010657666960854513,
+            7.523810827673277e-05,
+            8.483905612018745e-05
+          ],
+          [
+            1e-07
+          ]
+        ],
+        "torch_peak_memory": {
+          "allocated_bytes": 4971482624,
+          "reserved_bytes": 6090129408
+        }
+      }
+    ]
+  },
+  "profiles": {},
+  "author_image_metrics": null
+}
