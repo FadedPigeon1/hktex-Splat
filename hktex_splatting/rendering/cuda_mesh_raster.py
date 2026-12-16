@@ -128,7 +128,7 @@ class HksCudaMeshRaster(CudaMeshRaster):
     def project(vertices, camera, near):
         """Triton version of clip_positions."""
         import triton
-        from hktex_splatting.triton.camera_raster import project_vertices
+        from hktex_splatting.triton.raster_kernels import project_vertices
 
         origin, basis, tan_x, tan_y = _projection_parameters(camera)
         # Pass scalar camera parameters as kernel arguments. This avoids host
@@ -144,7 +144,7 @@ class HksCudaMeshRaster(CudaMeshRaster):
     def decode(raster, height, width, *, include_depth=True):
         """Triton version of CudaMeshRaster.decode."""
         import triton
-        from hktex_splatting.triton.camera_raster import decode_pixels
+        from hktex_splatting.triton.raster_kernels import decode_pixels
 
         ids = torch.empty((height, width), device=raster.device, dtype=torch.int64)
         bary = torch.empty((height, width, 3), device=raster.device, dtype=raster.dtype)

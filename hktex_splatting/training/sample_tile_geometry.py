@@ -1,7 +1,7 @@
-"""Build flat work tiles from HKS surface-training samples.
+"""Build flat work tiles from bare mesh samples (native_candidate_replay gate).
 
 SampleTileSurface sorts samples by triangle and stores the inverse permutation
-for restoring training order. SampleDispatchGeometry counts the patches and
+for restoring sample order. SampleDispatchGeometry counts the patches and
 samples per triangle for support discovery and tile scheduling.
 """
 from types import SimpleNamespace
@@ -12,7 +12,7 @@ import torch
 class SampleTileSurface:
     """Immutable geometry for one nonempty surface batch; never learned output."""
     @torch.no_grad()
-    def __init__(self, faces, embedding, face_ids, bary, *, host_ids=None,
+    def __init__(self, faces, embedding, face_ids, bary, *,
                  max_bytes=512*1024**2):
         count = len(face_ids)
         if (count < 1 or face_ids.ndim != 1 or bary.shape != (count, 3) or
@@ -25,7 +25,7 @@ class SampleTileSurface:
         # Conservative bound for geometry/sort temporaries; support has its own budget.
         if count*(512+embedding.shape[1]*embedding.element_size())+len(faces)*32 > max_bytes:
             raise MemoryError('Direct sample geometry exceeds configured byte budget')
-        host = (face_ids.detach().cpu().numpy() if host_ids is None else np.asarray(host_ids))
+        host = face_ids.detach().cpu().numpy()
         if host.shape != (count,) or host.dtype.kind not in 'iu' or np.any(host < 0) or np.any(host >= len(faces)):
             raise ValueError('Invalid host face IDs')
         device = embedding.device

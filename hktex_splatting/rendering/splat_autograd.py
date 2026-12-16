@@ -10,13 +10,13 @@ import torch
 import triton
 from torch.autograd.function import once_differentiable
 
-from hktex_splatting.triton import splat_reconstruction as runtime_kernels
+from hktex_splatting.triton import reconstruction_kernels as runtime_kernels
 
 
 class _MaterialLighting(torch.autograd.Function):
     """First-order albedo adjoint for fixed-geometry analytic lighting."""
     @staticmethod
-    def forward(ctx, albedo, normals, view, mode, direction, ambient, intensity, roughness, specular):
+    def forward(ctx, albedo, normals, view, direction, ambient, intensity, roughness, specular):
         ctx.set_materialize_grads(False)
         output = torch.empty_like(albedo)
         save_multiplier = ctx.needs_input_grad[0]
@@ -25,7 +25,7 @@ class _MaterialLighting(torch.autograd.Function):
         if len(albedo):
             runtime_kernels.material_lighting_forward[(triton.cdiv(len(albedo), 128),)](
                 albedo, normals, view, output, multiplier, len(albedo), *direction,
-                ambient, intensity, roughness**4, specular, mode == 'ggx',
+                ambient, intensity, roughness**4, specular,
                 save_multiplier, 128, num_warps=4, enable_fp_fusion=False)
         if save_multiplier:
             ctx.save_for_backward(albedo, multiplier)
@@ -35,20 +35,20 @@ class _MaterialLighting(torch.autograd.Function):
     @once_differentiable
     def backward(ctx, grad):
         if grad is None:
-            return (None,)*9
+            return (None,)*8
         albedo, multiplier = ctx.saved_tensors
         result = torch.empty_like(albedo)
         if len(albedo):
             runtime_kernels.material_lighting_backward[(triton.cdiv(albedo.numel(), 256),)](
                 albedo, multiplier, grad.contiguous(), result, len(albedo), 256,
                 num_warps=4, enable_fp_fusion=False)
-        return result, None, None, None, None, None, None, None, None
+        return result, None, None, None, None, None, None, None
 
 
-def material_lighting(albedo, normals, view, mode, direction, ambient, intensity, roughness, specular):
+def material_lighting(albedo, normals, view, direction, ambient, intensity, roughness, specular):
     """Fused shader; callers validate CUDA float32/fixed geometry before dispatch."""
     return _MaterialLighting.apply(albedo.contiguous(), normals.contiguous(), view.contiguous(),
-        mode, tuple(float(x) for x in direction), float(ambient), float(intensity),
+        tuple(float(x) for x in direction), float(ambient), float(intensity),
         float(roughness), float(specular))
 
 

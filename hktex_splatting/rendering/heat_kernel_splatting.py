@@ -152,7 +152,6 @@ class TriangleTileWork:
     count: torch.Tensor
     entries: torch.Tensor
     pixel_offsets: torch.Tensor
-    direct_spectral: bool = False
     direct_footprint: bool = False
 
     @property
@@ -165,26 +164,26 @@ class TriangleTileWork:
 
 @torch.no_grad()
 def triangle_tile_work(support, geometry, surface, backend, patch_tiles,
-                       *, direct_spectral=False, direct_footprint=False):
-    """Build per-pixel offsets. Direct tile emitters skip the kernel/tile sort."""
+                       *, direct_footprint=False):
+    """Build per-pixel offsets. The direct footprint emitter skips the kernel/tile sort."""
     if not support.valid() or not geometry.valid():
         raise ValueError('Stale hybrid support/visibility')
     k, f = support.kernels, support.entry_faces
     torch._assert_async(((k >= 0) & (k < support.source_count)).all(), 'Invalid support kernel ID')
     torch._assert_async(((f[1:] > f[:-1]) | ((f[1:] == f[:-1]) & (k[1:] > k[:-1]))).all(),
                         'Duplicate or unordered kernel/triangle support')
-    if direct_spectral or direct_footprint:
+    if direct_footprint:
         counts = support.counts[surface.face_ids]
         offsets = torch.cat((counts.new_zeros(1), counts.cumsum(0)))
         empty = k.new_empty(0)
         return TriangleTileWork(support, surface, empty, empty.reshape(0, 2),
-                                k.new_zeros(()), empty, offsets, direct_spectral, direct_footprint)
+                                k.new_zeros(()), empty, offsets, direct_footprint)
     # CSR already has ascending faces. One stable kernel/tile key sort is
     # sufficient; sorting kernels first would add redundant per-step work.
     # Coarse faces spanning many tiles retain the vectorized reference expansion.
     # This chooses a scheduling implementation, without capping any support.
     if backend == 'triton' and len(k) and support.tasks <= 8*len(k):
-        from hktex_splatting.triton.heat_kernel_splatting import expand_triangle_work
+        from hktex_splatting.triton.splat_kernels import expand_triangle_work
         keys, entries = expand_triangle_work(support, geometry, patch_tiles, surface.tile_count)
     else:
         order = torch.arange(len(k), device=k.device)
@@ -200,7 +199,7 @@ def triangle_tile_work(support, geometry, surface, backend, patch_tiles,
     entries = entries[permutation].int()
     capacity = min(len(keys), support.source_count*surface.active_tile_count)
     if backend == 'triton':
-        from hktex_splatting.triton.heat_kernel_splatting import group_sorted_triangle_work
+        from hktex_splatting.triton.splat_kernels import group_sorted_triangle_work
         queue, ranges, count = group_sorted_triangle_work(keys, capacity)
     else:
         valid = keys != torch.iinfo(torch.int64).max
@@ -238,19 +237,8 @@ def _hybrid_eager(field, heat, metric, work, inner):
     local = torch.arange(fragments, device=heat.device)-work.pixel_offsets[pixels]
     entries = support.offsets[g.face_ids[pixels]]+local
     response = _responses_from_coefficients(heat[entries], metric[entries], g.bary[pixels], field.eigen)
-    keep = torch.ones_like(entries, dtype=torch.bool)
     kernels = support.kernels[entries].long()
-    if getattr(work, 'pixel_candidates', None) is not None:
-        candidates = work.pixel_candidates
-        lo = torch.zeros_like(kernels)
-        hi = torch.full_like(lo, candidates.shape[1])
-        for _ in range(candidates.shape[1].bit_length()):
-            mid = (lo+hi)//2
-            right = candidates[pixels, mid.clamp_max(candidates.shape[1]-1)] < kernels
-            lo, hi = torch.where(right, mid+1, lo), torch.where(right, hi, mid)
-        keep = (lo < candidates.shape[1]) & (candidates[pixels, lo.clamp_max(candidates.shape[1]-1)] == kernels)
     weight = model.kernel_filter_func(response, epsilon=model.thresholds[kernels], sharpness=model.sharpnesses[kernels])
-    weight = torch.where(keep, weight, 0.)
     width = max(1, support.maximum)
     lane = torch.arange(width, device=heat.device)[None, :]
     valid = lane < counts[:, None]
@@ -259,12 +247,7 @@ def _hybrid_eager(field, heat, metric, work, inner):
     rw = heat.new_zeros((p, width))
     if fragments:
         rw[valid] = weight[record[valid]]
-        re[valid] = torch.where(keep[record[valid]], entries[record[valid]], -1)
-    if getattr(work, 'pixel_candidates', None) is not None:
-        # Match merge's entry-ID tie key: missing union members must sort
-        # after valid zero-weight candidates rather than occupying their slots.
-        order = torch.where(re >= 0, re, 2147483647).argsort(dim=1, stable=True)
-        re, rw = re.gather(1, order), rw.gather(1, order)
+        re[valid] = entries[record[valid]]
     picked = rw.detach().argsort(dim=1, descending=True, stable=True)[:, :min(inner, width)]
     se, sw = re.gather(1, picked), rw.gather(1, picked)
     channels = model._mean_colour.shape[1]
@@ -275,8 +258,8 @@ def _hybrid_eager(field, heat, metric, work, inner):
     rgb = model._mean_colour+(sw[:, :, None]*colors).sum(1)/sw.sum(1, keepdim=True).clamp_min(1)
     rgb = clamp_colour_channels(rgb)
     work.selected_entries, work.selected_weights = se, sw
-    work.record_entries = torch.where(keep, entries, -1)
-    work.responses = torch.where(keep, response, 0.)
+    work.record_entries = entries
+    work.responses = response
     work.record_weights=weight
     return rgb
 
@@ -285,7 +268,7 @@ class _HybridSplat(_Splat):
     """Run kernel-driven splatting and the fused spectral adjoint."""
     @staticmethod
     def forward(ctx, h, gram, c, b, ep, sh, scene, inner_k, sig, eps, power, runtime):
-        from hktex_splatting.triton.heat_kernel_splatting import hybrid_forward
+        from hktex_splatting.triton.splat_kernels import hybrid_forward
         rgb, se, sw = hybrid_forward(h, gram, c, b, ep, sh, scene, inner_k, sig, eps)
         ctx.save_for_backward(h, gram, c, b, ep, sh, se, sw, scene.kernels, scene.bary, scene.face_ids)
         ctx.recipe = (sig, eps, power)
@@ -337,7 +320,7 @@ class DirectTileRenderer:
         self._archive = field.eigen._eigen_vec_knn
         self._archive_version = self._archive._version
         from hktex_splatting.rendering.prepared_geometry import PreparedGeometry
-        from hktex_splatting.rendering.resident import ResidentDispatchGeometry
+        from hktex_splatting.rendering.coefficient_topology import ResidentDispatchGeometry
         sample_dispatch = getattr(surface, 'dispatch_geometry', None)
         if sample_dispatch is None:
             fixed = PreparedGeometry(len(field.mesh.faces), surface._ids_cpu, surface._bary_cpu,
@@ -353,7 +336,7 @@ class DirectTileRenderer:
         # The field owns the fixed support geometry; per-forward pairs are fresh.
         self.hybrid_support=getattr(field,'kernel_surface_support',None)
         if self.hybrid_support is None:
-            raise ValueError('Hybrid rendering needs the field\'s KernelSurfaceSupport (spectral or footprint)')
+            raise ValueError('Hybrid rendering needs the field\'s KernelSurfaceSupport')
 
     def __call__(self, *, diffusion_time=None, trace=False, full_reference=False, contributions=False):
         if contributions and (trace or full_reference):
@@ -425,7 +408,7 @@ class DirectTileRenderer:
             semantics='all-positive spectral heat then top-k; no native outer-50 preselection')
 
     def _hybrid(self, diffusion_time, trace, *, contributions=False):
-        from hktex_splatting.rendering.resident import ResidentTopology
+        from hktex_splatting.rendering.coefficient_topology import ResidentTopology
         f, g = self.field, self.surface
         m, e = f.model, f.eigen
         if self.max_bin_bytes <= 0:
@@ -439,8 +422,7 @@ class DirectTileRenderer:
         torch._assert_async(torch.isfinite(state.embedding).all() & torch.isfinite(state.normalizer).all() &
                             (state.normalizer > 0).all(), 'Invalid live hybrid kernel state')
         with scope(self.profile, 'triangle_support'):
-            pixel_candidates = None
-            if self.hybrid_support.domain == 'footprint' and getattr(f,'validation_candidates',None) is None:
+            if getattr(f,'validation_candidates',None) is None:
                 # True kernel-driven splatting: each kernel decides its own
                 # triangle footprint; no per-pixel candidate list is built.
                 hs = self.hybrid_support
@@ -452,12 +434,6 @@ class DirectTileRenderer:
                              lambda visible: f.footprint_support_keys(state, hs, visible,
                                  hs.footprint_radius, f.footprint_weight_floor)),
                     weight_floor=getattr(f, 'footprint_weight_floor', 0.))
-            elif self.hybrid_support.domain == 'spectral' and getattr(f,'validation_candidates',None) is None:
-                support, pixel_candidates, stats = self.hybrid_support.select_spectral(
-                    f.selection_embedding, g, m.cfg.knn_outer_k,
-                    dispatch_geometry=self.hybrid_geometry, max_records=self.max_contributions,
-                    max_dispatch_bytes=self.max_bin_bytes, pool_cap=self.support_cap, profile=self.profile,
-                    reference=backend == 'torch')
             else:
                 support, stats = self.hybrid_support.select(m.kernel_face_ids, self.support_cap,
                     dispatch_geometry=self.hybrid_geometry, max_records=self.max_contributions,
@@ -467,37 +443,18 @@ class DirectTileRenderer:
         if (support.fragments*24+support.tasks*112+len(support.kernels)*128+
                 len(g.pixels)*32*16 > self.max_bin_bytes):
             raise MemoryError('Hybrid coefficients/queue/pixel scratch exceed configured budget')
-        if (stats['backend'] == 'kernel_footprint' and getattr(f, 'footprint_rank_prune', False)
-                and len(support.kernels)):
-            # Cheap no-grad coefficients bound each pair's weight over its
-            # triangle. Pairs that can never reach a pixel's top-`inner` are
-            # dropped before the differentiable pass, emit, merge and backward.
-            with scope(self.profile, 'rank_prune'), torch.no_grad():
-                bound_heat, bound_metric = f.coefficients(support, state,
-                    topology=ResidentTopology(support, f.mesh, e._iso_embeddings))
-                support, prune_stats = self.hybrid_support.rank_prune(
-                    support, bound_heat, bound_metric, m.thresholds, m.sharpnesses, inner=inner,
-                    sigma=e.heat_weighting.config.gaussian_std, distance_eps=e.heat_weighting.config.eps,
-                    weighting=e.use_weighting, profile=self.profile)
-                del bound_heat, bound_metric
-            stats = dict(stats, **prune_stats)
-            self.last_support_stats = stats
         with scope(self.profile, 'triangle_coefficients'):
             topology = ResidentTopology(support, f.mesh, e._iso_embeddings)
             heat, metric = f.coefficients(support, state, topology=topology)
         projection_stats = dict(cutoff=0., extra_dynamic_d2h_bytes=0)
-        direct_spectral = (backend == 'triton' and pixel_candidates is not None
-                           and pixel_candidates.shape[1] <= 128)
         direct_footprint = backend == 'triton' and stats['backend'] == 'kernel_footprint'
-        setup_stage = ('footprint_tile_setup' if direct_footprint else
-                       'spectral_pixel_tile_setup' if direct_spectral else 'kernel_triangle_tile_queue')
+        setup_stage = 'footprint_tile_setup' if direct_footprint else 'kernel_triangle_tile_queue'
         with scope(self.profile, setup_stage):
             work = triangle_tile_work(
                 support, self.hybrid_geometry, g, backend, self.hybrid_patch_tiles,
-                direct_spectral=direct_spectral, direct_footprint=direct_footprint)
+                direct_footprint=direct_footprint)
             work.profile = self.profile
             work.capture_response = trace
-            work.pixel_candidates = pixel_candidates
         if not len(g.pixels):
             # Match the shared backward operator's zero adjoints for appearance/filter inputs even
             # on an empty view, so Adam still decays their existing moments.
@@ -524,7 +481,7 @@ class DirectTileRenderer:
                 if len(support.kernels):
                     top = torch.where((work.selected_entries >= 0) & (work.selected_entries < len(support.kernels)),
                         support.kernels[work.selected_entries.clamp(0, len(support.kernels)-1).long()].long(), -1)
-                tape = dict(top=top, weights=work.selected_weights, support_kernels=support.kernels)
+                tape = dict(top=top, weights=work.selected_weights)
                 return image, tape
         if not trace:
             return image
@@ -555,12 +512,10 @@ class DirectTileRenderer:
             selection_backend=stats['backend'],
             tile_candidates_used_for_selection=True, faiss_index_rebuilt=False,
             kernel_triangle_support_constructed=True,
-            dispatch=('footprint_tile_csr' if work.direct_footprint else
-                      'spectral_pixel_tile' if work.direct_spectral else 'kernel_footprint_tile_queue'
+            dispatch=('footprint_tile_csr' if work.direct_footprint else 'kernel_footprint_tile_queue'
                       if stats.get('backend') == 'kernel_footprint' else 'kernel_triangle_tile_queue'),
             footprint_cutoff=float(stats.get('footprint_radius') or 0.), queue_count=work.count,
             queue_capacity=len(work.keys), contribution_capacity=support.fragments,
             backward_records=len(g.pixels)*32,
-            semantics=('Spectral pixel KNN membership; triangle-union coefficients' if pixel_candidates is not None else
-                'Kernel-driven footprint splatting (attenuation < tau omitted)' if stats.get('backend') == 'kernel_footprint' else
+            semantics=('Kernel-driven footprint splatting (attenuation < tau omitted)' if stats.get('backend') == 'kernel_footprint' else
                 'Approximate kernel-seeded graph support')+'; ascending source-ID ties; fresh corner coefficients')

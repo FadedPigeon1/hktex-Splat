@@ -13,7 +13,7 @@ import numpy as np
 import torch
 from hktex_splatting.rendering.reference_mesh import shade_batch
 from hktex.trainers.uv_texture import UvTextureTrainer
-from hktex_splatting.training.surface_adapter import surface_forward
+from hktex_splatting.training.hks_forward import surface_forward
 from hktex_splatting.utils.rng import preserve_rng
 from hktex_splatting.training.material_channels import split_material, gate_prediction, gate_target
 
@@ -98,16 +98,15 @@ def initial_state_difference(actual, expected, limit=64):
     return dict(details=details, details_truncated=truncated, detail_limit=limit)
 
 
-def share_initial_kernel_placement(model, expected, optimizers, *, include_colours=False):
-    """Share explicit initial placement, optionally its dependent camera colors, before updates.
+def share_initial_kernel_placement(model, expected, optimizers):
+    """Share explicit initial placement and its dependent camera colors before updates.
 
     This explicit comparison policy uses the first original initialization for
-    every worker. Camera mode may also share initial colors/mean; all other fields
-    must already match exactly. Surface-mode sharing remains placement-only.
+    every worker, with its initial colors/mean; all other fields must already
+    match exactly.
     """
     actual = model.state_dict()
-    placement = {'_kernel_locations', '_kernel_face_ids'}
-    if include_colours: placement |= {'_kernel_colours', '_mean_colour'}
+    placement = {'_kernel_locations', '_kernel_face_ids', '_kernel_colours', '_mean_colour'}
     if set(actual) != set(expected): return []
     changed = [key for key in actual if tree_hash(actual[key]) != tree_hash(expected[key])]
     if not changed or not set(changed) <= placement: return []
@@ -133,21 +132,10 @@ def sampler_state(datamodule):
 
 
 def batch_identity(data):
-    """Hash of the batch samples; camera metadata only for device camera batches."""
-    if data.get('_camera_device',False):
-        # Full per-step pixel hashing would download device visibility and targets.
-        # This records the camera sequence only; pixel identity is NOT implied.
-        return 'camera-metadata:'+tree_hash(data['_camera_frame'])
-    return tree_hash({key: data[key] for key in ('face_id', 'bary', 'colour', 'pool_indices') if key in data})
+    """Hash of the camera metadata of a batch; pixel identity is NOT implied.
 
-
-def preserve_feedback_indices(prepared, original):
-    """Copy CPU sampler pool_indices from the original batch into the prepared one."""
-    # ImportanceSamplerDataset owns a CPU error pool. Pool IDs are sampler
-    # feedback metadata, not CUDA inputs to either model's colour calculation.
-    if 'pool_indices' in original:
-        prepared['pool_indices'] = original['pool_indices'].detach().cpu()
-    return prepared
+    Full per-step pixel hashing would download device visibility and targets."""
+    return 'camera-metadata:'+tree_hash(data['_camera_frame'])
 
 
 def native_forward(trainer, data):
@@ -277,37 +265,13 @@ def full_field_replay(trainer, data):
     positive=full_w>0
     missing=positive&~present
     error=(splat-full).abs()
-    prune=None
-    if trainer.surface_options.get('footprint_rank_prune',False):
-        # Rank pruning must be lossless: rerun with it off and require the same
-        # top-k membership/weights and RGB within float32 reduction noise.
-        trainer.surface_options['footprint_rank_prune']=False
-        try:
-            with preserve_rng(torch,trainer.device),torch.no_grad():
-                dense,dense_tape=surface_forward(trainer,data,trace=True,diagnostic_full_trace=True)
-                dense=gate_prediction(dense,data)
-        finally:
-            trainer.surface_options['footprint_rank_prune']=True
-        a_ids,b_ids=splat_tape['top'][:,:width].long(),dense_tape['top'][:,:width].long()
-        a_w,b_w=splat_tape['weights'][:,:width],dense_tape['weights'][:,:width]
-        oa,ob=a_ids.argsort(1),b_ids.argsort(1)
-        same=(a_ids.gather(1,oa)==b_ids.gather(1,ob))|((a_w.gather(1,oa)<=0)&(b_w.gather(1,ob)<=0))
-        rows=int((~same.all(1)).sum())
-        diff=float((splat-dense).abs().max()) if splat.numel() else 0.
-        wdiff=float((a_w.gather(1,oa)-b_w.gather(1,ob)).abs().max()) if a_w.numel() else 0.
-        sup,dsup=splat_tape.get('support') or {},dense_tape.get('support') or {}
-        prune=dict(rows_with_different_top_membership=rows,rgb_max_abs=diff,weight_max_abs=wdiff,
-            pairs_with_prune=sup.get('retained_pairs'),pairs_without_prune=dsup.get('retained_pairs'),
-            passed=rows==0 and diff<=1e-6 and wdiff<=1e-6)
     return dict(rgb_max_abs=float(error.max()) if error.numel() else 0.,
-        rank_prune_exact=prune,
         rgb_mean_abs=float(error.mean()) if error.numel() else 0.,
         rgb_tolerance=tolerance,
         rows_with_different_top_membership=int((full_ids.sort(1).values!=splat_ids.sort(1).values).any(1).sum()),
         missing_full_field_weight_fraction=float((full_w.clamp_min(0)*missing).sum()/full_w.clamp_min(0).sum().clamp_min(1e-20)),
         footprint=splat_tape.get('support'),
-        passed=bool(torch.isfinite(splat).all()) and (not error.numel() or float(error.max())<=tolerance)
-            and (prune is None or prune['passed']),
+        passed=bool(torch.isfinite(splat).all()) and (not error.numel() or float(error.max())<=tolerance),
         scope='Validation samples; all-kernel oracle uses eager coefficients and the original filter')
 
 
@@ -375,17 +339,16 @@ def check_sample_gradients(trainer, data, backend, samples=32):
         report['parameters'] = checks
         report['passed'] = finite and bool(torch.allclose(actual, expected, atol=3e-5, rtol=3e-4)) and all(
             row['passed'] for row in checks)
-        if trainer.surface_options.get('surface_adapter') in ('optimized', 'aggressive', 'direct'):
-            with preserve_rng(torch, trainer.device), torch.no_grad():
-                compact_rgb, compact = surface_forward(trainer, data, trace=True)
-                compact_rgb = gate_prediction(compact_rgb, data)
-                full_rgb, full = surface_forward(trainer, data, trace=True, reference_adapter=True)
-                full_rgb = gate_prediction(full_rgb, data)
-            report['compact_training_output'] = dict(
-                ids_equal=bool(torch.equal(compact['top'], full['top'])),
-                weights_close=bool(torch.allclose(compact['weights'], full['weights'], atol=3e-5, rtol=3e-4)),
-                rgb_close=bool(torch.allclose(compact_rgb, full_rgb, atol=3e-5, rtol=3e-4)))
-            report['passed'] = report['passed'] and all(report['compact_training_output'].values())
+        with preserve_rng(torch, trainer.device), torch.no_grad():
+            compact_rgb, compact = surface_forward(trainer, data, trace=True)
+            compact_rgb = gate_prediction(compact_rgb, data)
+            full_rgb, full = surface_forward(trainer, data, trace=True, reference_adapter=True)
+            full_rgb = gate_prediction(full_rgb, data)
+        report['compact_training_output'] = dict(
+            ids_equal=bool(torch.equal(compact['top'], full['top'])),
+            weights_close=bool(torch.allclose(compact['weights'], full['weights'], atol=3e-5, rtol=3e-4)),
+            rgb_close=bool(torch.allclose(compact_rgb, full_rgb, atol=3e-5, rtol=3e-4)))
+        report['passed'] = report['passed'] and all(report['compact_training_output'].values())
         if not report['passed'] and report['finite']:
             # Top-k selection is discontinuous at equal weights: a float32 rounding
             # difference may pick either of two kernels tied at the cutoff. Such rows
@@ -486,16 +449,13 @@ def check_sample_gradients(trainer, data, backend, samples=32):
             mse_to_native=float((actual[:,:3]-native_rgb.detach()[:,:3]).square().mean()),
             actual_target_mse=float((actual[:,:3]-data['colour'].to(trainer.device)).square().mean()),
             native_target_mse=float((native_rgb.detach()[:,:3]-data['colour'].to(trainer.device)).square().mean()),
-            approximate=trainer.surface_options.get('support_domain','footprint')!='spectral',
-            support_domain=trainer.surface_options.get('support_domain','footprint'))
+            approximate=True,support_domain='footprint')
         report['native_candidate_replay']=native_candidate_replay(trainer,data)
-        footprint=trainer.surface_options.get('support_domain')=='footprint'
-        if footprint:
-            report['full_field_replay']=full_field_replay(trainer,data)
+        report['full_field_replay']=full_field_replay(trainer,data)
         report['native_field']['equivalence_passed']=rgb_ok and all(c['passed'] for c in gradient_checks)
         report['passed']=report['passed'] and rgb_ok and all(c['passed'] for c in gradient_checks)
         report['passed']=report['passed'] and report['native_candidate_replay']['operator_passed']
-        footprint_ok=report['full_field_replay']['passed'] if footprint else True
+        footprint_ok=report['full_field_replay']['passed']
         report['passed']=report['passed'] and footprint_ok
         report['failed_checks']=([name for name,passed in (
             ('hks_operator_consistency',report['operator_checks_passed']),

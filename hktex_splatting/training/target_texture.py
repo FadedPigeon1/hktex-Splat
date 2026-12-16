@@ -86,7 +86,7 @@ class TargetTexture:
             expected = (trimesh.visual.uv_to_color(uv,image)[:,:3]/255).astype(np.float32)
             actual = nearest_rgb(pixels,torch.tensor(uv,device=self.device),self.normalization).cpu().numpy()
             if not np.array_equal(actual,expected):
-                raise RuntimeError('Target texture lookup differs from original Trimesh; use CPU targets')
+                raise RuntimeError('Target texture lookup differs from original Trimesh')
         return dict(passed=True, exact=True, materials=len(images), device=str(self.device),
                     scope='Setup nearest-texel lookup check; UV interpolation remains the original NumPy einsum')
 

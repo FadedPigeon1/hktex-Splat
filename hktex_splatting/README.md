@@ -2,8 +2,8 @@
 
 Heat-Kernel Splatting (HKS) evaluates learned spectral heat kernels on a fixed
 mesh using triangle support and GPU screen tiles. Material RGB is reconstructed
-first; a separate analytic shader supplies diffuse lighting and optional
-view-dependent GGX highlights. Original pointwise HKTex remains in `../hktex/`;
+first; a separate analytic shader supplies optional diffuse plus view-dependent
+GGX lighting. Original pointwise HKTex remains in `../hktex/`;
 its paper, authors, original experiments and citation are in the
 [main README](../README.md).
 
@@ -13,13 +13,12 @@ its paper, authors, original experiments and citation are in the
 | --- | --- |
 | Geometry | Fixed triangular mesh and precomputed Laplace–Beltrami eigensystem. |
 | Learned field | Trainable source positions on the mesh, anisotropy, orientation, colors and filter parameters. |
-| Recommended comparison | `train_surface --preset compare-128`: camera-supervised native HKTex versus spectral-support HKS. |
-| Footprint support (true splatting) | Each kernel splats to every visible triangle inside its spectral footprint, where Gaussian attenuation ≥ τ. No per-pixel search. |
-| Spectral support | Fresh global spectral nearest neighbors per visible pixel, inverted into kernel–triangle support. Exact native KNN-50, but pixel-driven. |
+| Recommended comparison | `train_surface --preset splat-128`: camera-supervised native HKTex versus HKS. |
+| Kernel support (splatting) | Each kernel splats to every visible triangle inside its spectral footprint, where Gaussian attenuation ≥ τ. No per-pixel search. |
 | Heat evaluation | Three-corner spectral heat and intrinsic-distance coefficients, reused across pixels on a triangle. |
 | Rendering | Barycentric interpolation, GPU tile scheduling, Triton contribution emission and strongest-30 weighted RGB reconstruction. |
 | Training | Custom renderer backward; inherited original trainer, Adam/GeodesicOpt, schedules, density controllers and optimizer-binding checks. |
-| Lighting | Shared analytic distant light: `none`, Lambert `diffuse`, or `ggx`; fixed roughness and Fresnel F0 controls. |
+| Lighting | Shared analytic distant light: `none` or `ggx` (Lambert diffuse plus GGX specular); fixed roughness and Fresnel F0 controls. |
 | Validation | Independent eager checks, RGB/parameter-gradient gates, initialization/control receipts and parameter-health checks. |
 
 `hybrid` is the retained CLI name for HKS; `native` selects original HKTex.
@@ -27,26 +26,23 @@ The older renderer harness also accepts `2dgs` and `original` aliases. HKS uses
 heat kernels and HKTex weighted color reconstruction, rather than Gaussian
 primitives or depth-sorted alpha compositing.
 
-There are two support modes, and only one of them is true splatting:
-
-| `--support-domain` | What it is | Matches native HKTex? |
-| --- | --- | --- |
-| `footprint` (preset `splat-128`) | **Heat-Kernel Splatting.** Each kernel defines a spectral footprint. Tile pixels read the kernel list of their visible triangle. | Approximates the all-kernel HKTex field using a radius cutoff and optional filtered-weight floor. No KNN-50 cap. |
-| `spectral` (preset `compare-128`) | **Rasterized HKTex.** Pixel-driven: each pixel finds its 50 nearest kernels, then reads triangle-shared coefficients. Not splatting. | Yes, up to float rounding and KNN cutoff ties. |
+Support is kernel-driven: each kernel defines a spectral footprint, and tile pixels
+read the kernel list of their visible triangle. This approximates the all-kernel
+HKTex field using a radius cutoff and an optional filtered-weight floor, with no
+KNN-50 cap. It is not numerically equal to native KNN-50 HKTex.
 
 **Footprint rule.** Every pixel embedding on triangle T lies in the ball
 B(c_T, r_T) around T's vertex embeddings. The radius test keeps pairs satisfying
 ‖e_s − c_T‖ − r_T ≤ r_c, with r_c = sqrt(2σ²·ln(1/τ) − eps), plus numerical slack.
 The `splat-128` preset uses τ = 1e-2 (r_c ≈ 0.152 for σ = 0.05), weight floor 0
-(radius-only selection) and `--corner-evaluation shared` (heat computed once per
-unique kernel–vertex pair). A positive `--footprint-weight-floor` can exclude
+(radius-only selection). Heat is computed once per unique kernel–vertex pair. A positive `--footprint-weight-floor` can exclude
 additional pairs inside that radius. Its distance bound
 uses FP64 even when TF32 is enabled for spectral heat estimates.
 The verify gate (`full_field_replay`) compares the result
 against the bounded all-kernel oracle and fails if the RGB differs by more than
 `--footprint-rgb-tol`.
-Without a preset, the CLI defaults are surface supervision, footprint support
-(τ = 1e-2) and unlit RGB; use the preset explicitly for the workflow below.
+Without a preset, the CLI defaults are τ = 1e-2, unlit RGB, smaller GPU budgets and
+the configuration's own kernel and update counts; use the preset explicitly for the workflow below.
 
 ## How rendering and training work
 
@@ -56,15 +52,12 @@ Without a preset, the CLI defaults are surface supervision, footprint support
    Both methods receive the same visible triangle IDs, barycentrics and targets.
 3. Prepare current learned source positions, anisotropy, orientation and spectral
    state. Recompute live values each forward; do not cache learned coefficients.
-4. In footprint mode, intersect kernel footprints with visible triangles and
-   store each triangle's kernel IDs in ascending order.
-   In spectral mode, find each pixel's nearest kernels in spectral space, then
-   union those candidates into kernel–triangle pairs. Each pixel retains its own
-   candidate membership so triangle-wide unions cannot introduce extra neighbors.
+4. Intersect kernel footprints with visible triangles and store each triangle's
+   kernel IDs in ascending order.
 5. Evaluate heat at each supported triangle's three corners and prepare six
    intrinsic-distance coefficients for that kernel–triangle pair.
-6. In footprint mode, each tile pixel reads its triangle's contiguous support
-   range directly, skipping the kernel/tile sort. Triton interpolates heat with pixel barycentrics,
+6. Each tile pixel reads its triangle's contiguous support range directly,
+   without a kernel/tile sort. Triton interpolates heat with pixel barycentrics,
    evaluates distance weighting and filtering, and emits scalar contributions.
 7. Keep the strongest 30 filtered contributions and reconstruct material RGB
    using the original weighted-color formula, learned base color and clamp.
@@ -74,19 +67,17 @@ Without a preset, the CLI defaults are surface supervision, footprint support
    along the fixed mesh; original density callbacks can prune/split kernels.
    Support is refreshed as source parameters and counts change.
 
-The spectral candidate selector uses bounded float64 matrix distances and an
-independent direct-`cdist` oracle. Close
-cutoff choices can differ from native float32 FAISS. Three-corner interpolation
+Three-corner interpolation
 is exact, not an approximation: native query eigenvectors are barycentric blends of
 vertex eigenvectors, so heat is linear in the barycentrics, and the squared spectral
-distance is the exact 6-term quadratic form. Discrete visibility, neighbor membership and
+distance is the exact 6-term quadratic form. Discrete visibility, support membership and
 strongest-30 membership are fixed during each backward pass.
 
 ## Lighting and material behavior
 
 The learned heat-kernel RGB field acts as material albedo. `shade_material` in
 [reference_mesh.py](rendering/reference_mesh.py) applies a separate world-space
-white distant light, diffuse fill and optional isotropic GGX reflection with
+white distant light, diffuse fill and isotropic GGX reflection with
 Smith masking and Schlick Fresnel. Camera direction affects the specular term.
 The same shader and settings are applied to both methods and texture targets.
 Lit loss/evaluation use linear RGB radiance; `--lighting none` preserves unlit RGB.
@@ -213,8 +204,8 @@ builds require a compatible **full CUDA toolkit**, `nvcc`, C++ compiler and
 `CUDA_HOME`; PyTorch wheels alone do not supply the full build toolkit. Put the
 toolkit's `bin` directory on `PATH` and check `nvcc --version` before installing.
 GPU FAISS is a separate native prerequisite; `faiss-cpu` is not a substitute.
-Triton must match the declared PyTorch stack. Numba remains required for retained
-CPU visibility/reference utilities. Optional neural-texture baselines are not
+Triton must match the declared PyTorch stack. Numba remains required for the
+CPU reference-image utilities. Optional neural-texture baselines are not
 needed for this comparison. See [pyproject.toml](../pyproject.toml) for declarations.
 
 Other CUDA stacks/devices must pass the correctness gates before benchmarking.
@@ -253,6 +244,30 @@ Preparation also has recorded `--asset piggy|teapot|basketball` recipes. Other
 training assets need matching prepared inputs supplied separately; their presence
 in the training CLI does not imply a bundled or redistributable mesh.
 
+### 3. Optional: photo reconstruction
+
+`photos_to_hks` and the other reconstruction tools need extra packages:
+
+```bash
+python -m pip install open3d==0.18.0 plyfile==1.1.5 scikit-image==0.26.0 \
+  fast-simplification==0.2.0 mediapy==1.2.7 "numpy<2.3"
+```
+
+They also need the two 2DGS CUDA extensions, built from upstream at the commit we vendored:
+
+```bash
+git clone --recursive https://github.com/hbb1/2d-gaussian-splatting /tmp/2dgs
+git -C /tmp/2dgs checkout f3e3b9f
+git -C /tmp/2dgs submodule update --init --recursive
+export NVCC_APPEND_FLAGS="-include cstdint -include cfloat" CXXFLAGS="-include cstdint -include cfloat"
+python -m pip install --no-build-isolation \
+  /tmp/2dgs/submodules/diff-surfel-rasterization /tmp/2dgs/submodules/simple-knn
+python -c "import torch, diff_surfel_rasterization, simple_knn._C"
+```
+
+The flags are needed with GCC 13. We built with CUDA 12.9 and GCC 13.3; these steps have not
+been repeated in a clean environment. 2DGS is licensed for non-commercial research only.
+
 ## Run
 
 Use your activated environment's `python` from the repository root. If it is not
@@ -264,25 +279,25 @@ Preview the recommended comparison without importing Torch or launching GPU work
 
 ```bash
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse
+  --preset splat-128 --asset converse
 ```
 
 Initialize and verify both methods on a GPU before a long run:
 
 ```bash
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse --verify-only --execute
+  --preset splat-128 --asset converse --verify-only --execute
 ```
 
 Run a short training smoke check, then the full comparison:
 
 ```bash
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse --iterations 40 --kernels 1000 \
+  --preset splat-128 --asset converse --iterations 40 --kernels 1000 \
   --execute --output experiments/converse_lighting_smoke
 
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse \
+  --preset splat-128 --asset converse \
   --execute --output experiments/converse_lighting_full
 ```
 
@@ -293,28 +308,17 @@ workflow. Change `converse` to a prepared asset such as `skull`, `piggy`, `teapo
 a color texture; it is not a validated training recipe. Light-saber configs also
 require their own prepared assets and correctness checks.
 
-For true kernel-driven splatting, use the `splat-128` preset (same recipe,
-`--support-domain footprint`):
-
-```bash
-python -B -m splatting_script.experiments.train_surface \
-  --preset splat-128 --asset skull --verify-only --execute
-python -B -m splatting_script.experiments.train_surface \
-  --preset splat-128 --asset skull --execute --output experiments/skull_splat_full
-```
-
 Use `--footprint-tau` to trade truncation error for speed; smaller τ gives a larger footprint.
 
 For HKS only, add `--backend hybrid`. Explicit options override the preset:
 `--resolution 256`, `--iterations 1000`, `--lighting none`, or
 `--material-roughness 0.2`, for example. Increasing resolution can increase
 candidate scratch, tile records and GPU memory; a successful 128² run does not
-validate a larger one. `--support-domain spectral` selects pixel-driven rasterized HKTex.
+validate a larger one.
 
-`compare-128` expands to 128², 5,000 initial kernels, 5,000 updates, seed 0,
+`splat-128` expands to 128², 5,000 initial kernels, 5,000 updates, seed 0,
 shared native initialization, fresh nvdiffrast visibility with fused HKS I/O,
-GPU texture targets,
-spectral support, direct adapter, parallel corners, original density/optimizers,
+GPU texture targets, footprint τ = 1e-2 with no weight floor, original density/optimizers,
 the shared boundary-stop overlay, GGX roughness 0.112565, 2 GiB dispatch budget,
 64M contribution limit, 1,024 initial validation samples and no training plots.
 The light defaults are direction `(0.3, 0.8, 0.6)`, fill `0.1`, intensity `3.0`
@@ -327,9 +331,9 @@ HKTex's default boundary policy for both competitors and is recorded in results.
 
 | Workflow | Purpose | Entry point |
 | --- | --- | --- |
-| Recommended adaptive camera training | Full training lifecycle with matched rasterized camera supervision, density policies and analytic lighting. | `experiments.train_surface --preset compare-128` |
+| Recommended adaptive camera training | Full training lifecycle with matched rasterized camera supervision, density policies and analytic lighting. | `experiments.train_surface --preset splat-128` |
 | Original HKTex experiment | Original supervision/configuration and Mitsuba workflows, where configured. | `python optimisation.py --config ...` in the [main README](../README.md#quick-start) |
-| Original-render comparison | Render-only comparison with its own visibility policies; not training speed. | `benchmarks.compare_rendering` |
+| Original ray-traced training | Original Mitsuba training versus HKS on shared targets; see below. | `benchmarks.compare_ray_training` |
 
 Module paths in this table are relative to `splatting_script`. Both competitors
 in the recommended camera comparison use original HKTex model/optimizer code,
@@ -361,32 +365,44 @@ Full adaptive `train_surface` runs preserve reproducibility receipts.
 
 ## Measured results and limits
 
-Latest completed matched spectral-support comparison: skull, 128², 5,000 initial
-kernels, 5,000 updates, seed 0, A100 40 GiB, original density/optimizers, shared
-initialization, fresh GPU raster/targets, boundary-stop overlay and analytic GGX.
+Each row is one scene and one seed on one NVIDIA A100. Both methods start from the same
+initial kernels and use the same number of updates. They were measured before the
+unused modes were removed from this code; repeat them before quoting new numbers.
 
-| Metric | Native HKTex | Spectral-support HKS |
-| --- | ---: | ---: |
-| Training interval (s) | 114.58 | 89.55 |
-| Complete training process (s) | 248.09 | 225.93 |
-| Forward median, visibility supplied (ms) | 10.329 | 6.764 |
-| Held-out own-renderer PSNR (dB) | 26.281164 | 26.263656 |
-| HKS parameters evaluated with native field (dB) | — | 26.263626 |
-| Peak allocated PyTorch memory (GiB) | 22.928 | 20.443 |
-| Peak reserved PyTorch memory (GiB) | 37.227 | 37.273 |
-| Final kernel count | 5000 | 5000 |
+| Experiment | Metric | Original HKTex | HKS |
+| --- | --- | ---: | ---: |
+| Sneaker, ray-traced HKTex (256², 3,840 updates) | Training time | 4,143 s | 87 s |
+| | Held-out PSNR | 19.63 dB | 20.69 dB |
+| Lego from photos, 20k faces (128², 5,000 updates) | Training time | 150 s | 92 s |
+| | Held-out PSNR | 21.99 dB | 22.01 dB |
+| | Peak PyTorch memory | 5.0 GB | 1.6 GB |
+| Teapot relighting (128²) | Training time | 199 s | 85 s |
+| | PSNR, unseen overcast / golden hour | 28.62 / 30.24 dB | 28.90 / 30.41 dB |
+| | Peak PyTorch memory | 3.1 GB | 1.4 GB |
 
-This measured **1.28× training speedup** and **1.10× complete-process speedup**
-with HKS 0.018 dB lower PSNR. It is one scene/seed, near quality parity, not a
-universal improvement or a 5× training result. Earlier 7× renderer/component
-figures concern different workloads and do not measure this full training loop.
-The raw local report is `experiments/hks_accuracy_20261123/skull_full/comparison.md`;
-raw experiment directories are intentionally not published in the source branch.
-The work log preserves settings, checks and historical measurements.
+On the 60k-face lego, HKS reaches 22.18 dB with a fixed colour and 24.11 dB with
+view-dependent colour (`--view-dependence sh2`).
 
-Float64 KNN can be expensive on other GPUs. Large triangle unions and spectral
-archives can require substantial memory. There is no 4,096-source model limit.
-Configured record/byte budgets still bound feasible workloads.
+![Teapot relighting: HKS and ground truth](../docs/images/teapot_relighting.png)
+
+![Sneaker, held-out view](../docs/images/sneaker_heldout.png)
+
+Black dots on the sneaker are pixels that the benchmark excludes from both methods.
+
+How to read these numbers:
+
+- **The sneaker speedup is not from splatting alone.** Original HKTex path-traces every
+  update with Mitsuba; HKS rasterizes and shades with a direct-lighting approximation
+  that has no occlusion or interreflection. The lego and teapot rows, where both methods
+  share the same rasterizer and shading, isolate the field evaluation better.
+- **The sneaker HKS arm used a loss floor** (`--hks-loss-floor 1e-6`) that original HKTex
+  did not. An earlier run without it, and with smaller memory budgets, ended at 6.05 dB.
+- **Memory savings depend on the mesh.** Both methods hold the mesh eigenbasis on the
+  GPU, and for very large meshes it dominates. PyTorch figures omit Mitsuba and OptiX.
+- **HKS is an approximation.** Kernels are cut off where attenuation falls below τ = 0.01;
+  every run checks this against the all-kernel field.
+- **Photo-trained models have the lighting baked into their colour.** Relighting needs
+  images under several lightings and has only been tested on synthetic scenes.
 
 ## Training against original Mitsuba HKTex
 
@@ -422,8 +438,8 @@ per view and saves target and prediction PNGs with excluded pixels black.
 Reported PSNR is pooled over the aligned foreground in the held-out views,
 with separate per-view results. Native evaluation uses bounded ray chunks.
 Native keeps its saved ray depth and training sample count.
-Both methods use the original density controllers and shared linear-RGB L1
-loss. By default, HKS uses linear base color, interpolated mesh normals, and
+Both methods use the original density controllers and the authors' tone-mapped L1
+loss (`--loss-space linear` selects plain linear-RGB L1). By default, HKS uses linear base color, interpolated mesh normals, and
 a small lookup table integrated from Mitsuba's default principled BSDF under
 the benchmark's constant emitter. HKS evaluates the viewing angle on each
 fresh rasterized frame. The approximation models unoccluded direct
@@ -445,26 +461,18 @@ learning rates every 1,250 updates and the geodesic cosine schedule spans
 5,000 updates. Initial rates and density thresholds are preserved. The resolved
 configuration and evaluation receipts record the schedule and learning rates.
 
-To exercise independent density policies in the ray-training benchmark, use
-`--independent-density --kernels 1000 --iterations 405`. Native keeps the
-original controllers and HKS uses its experimental residual/cost controller
-with its own splat weights and triangle-support counts. The first scheduled
-decisions are at zero-based updates 307 (native) and 400 (HKS). Scheduled
-checks can leave the kernel count unchanged. The run records density events
-and final counts. Both arms retain the original optimizers.
-
 Run an unprofiled quality and timing comparison across the first split in both
 methods, then run a separate short diagnostic profile:
 
 ```bash
 python -B -m splatting_script.benchmarks.compare_ray_training \
   --resolution 128 --kernels 1000 --iterations 405 --batch-rays 128 \
-  --eval-every 50 --independent-density --boundary-stop --execute
+  --eval-every 50 --boundary-stop --execute
 
 python -B -m splatting_script.benchmarks.compare_ray_training \
   --resolution 128 --kernels 1000 --iterations 24 --batch-rays 128 \
   --eval-every 24 --profile-start 16 --profile-steps 8 \
-  --independent-density --boundary-stop --execute
+  --boundary-stop --execute
 ```
 
 Stage timings include synchronization and can overlap. Use the unprofiled
@@ -505,17 +513,12 @@ Use a separate diagnostic run, not its timing for a speedup claim:
 
 ```bash
 python -B -m splatting_script.experiments.train_surface \
-  --preset compare-128 --asset converse --iterations 160 \
+  --preset splat-128 --asset converse --iterations 160 \
   --profile-start 100 --profile-steps 8 --execute \
   --output experiments/converse_lighting_profile
 ```
 
 Nested synchronized stage timings overlap: do not add parent and child rows.
-The latest full spectral comparison was unprofiled; its current stage ranking
-has not been measured. Spectral candidate distances/top-k/union are a plausible
-next bottleneck, not an established measured share. Older 14.17 ms source-state
-measurements included transition/compilation costs; later diagnostics were
-sub-millisecond. See [the profiler guide](../docs/BENCHMARK_PROFILER.md).
 
 ## Code map
 
@@ -523,24 +526,19 @@ sub-millisecond. See [the profiler guide](../docs/BENCHMARK_PROFILER.md).
 | --- | --- |
 | Shared training recipe, initialization and reporting | [train_surface.py](../splatting_script/experiments/train_surface.py) |
 | Fresh camera rasterization and target batches | [cuda_mesh_raster.py](rendering/cuda_mesh_raster.py), [camera_supervision.py](training/camera_supervision.py), [target_texture.py](training/target_texture.py) |
-| Live spectral source parameters | [spectral_heat_field.py](modules/spectral_heat_field.py) |
-| Footprint/spectral support and triangle CSR | [triangle_kernel_support.py](knn_heat/triangle_kernel_support.py) |
-| Three-corner coefficients and adjoints | [spectral_heat_coefficients.py](modules/spectral_heat_coefficients.py), [Triton coefficients](triton/spectral_heat_coefficients.py) |
-| Triangle/tile queues and dispatch | [device_camera.py](rendering/device_camera.py), [heat_kernel_splatting.py](rendering/heat_kernel_splatting.py) |
-| Pixel interpolation and contribution emission | [Triton splatting](triton/heat_kernel_splatting.py) |
-| Strongest-30 RGB and backward | [splat_contributions.py](triton/splat_contributions.py), [splat_reconstruction.py](triton/splat_reconstruction.py), [splat_autograd.py](rendering/splat_autograd.py) |
-| Separate material shader | [reference_mesh.py](rendering/reference_mesh.py), [fused lighting](triton/splat_reconstruction.py) |
-| Original-loop adapters and density integration | [uv_training.py](training/uv_training.py), [surface_adapter.py](training/surface_adapter.py) |
+| Live kernel state on the surface | [heat_field.py](modules/heat_field.py) |
+| Which triangles each kernel reaches | [footprint_support.py](kernel_support/footprint_support.py), [footprint_kernels.py](triton/footprint_kernels.py) |
+| Heat and distance at triangle corners, with gradients | [heat_coefficients.py](modules/heat_coefficients.py), [heat_coefficient_kernels.py](triton/heat_coefficient_kernels.py) |
+| Renderer and tile dispatch | [heat_kernel_splatting.py](rendering/heat_kernel_splatting.py), [device_camera.py](rendering/device_camera.py) |
+| Splatting kernels into pixels | [splat_kernels.py](triton/splat_kernels.py) |
+| Strongest-30 colour reconstruction, with gradients | [contribution_kernels.py](triton/contribution_kernels.py), [reconstruction_kernels.py](triton/reconstruction_kernels.py), [splat_autograd.py](rendering/splat_autograd.py) |
+| Shading | [reference_mesh.py](rendering/reference_mesh.py), [learned_lighting.py](training/learned_lighting.py), [principled.py](training/principled.py) |
+| Training photos as targets | [image_targets.py](training/image_targets.py) |
+| HKS forward pass and original training loop | [hks_forward.py](training/hks_forward.py), [trainers.py](training/trainers.py) |
 | Strict implementation/gradient checks | [training_checks.py](training/training_checks.py) |
 
-## Research history
+## Earlier versions
 
-See the [architecture](../docs/HEAT_KERNEL_SPLATTING_ARCHITECTURE.md),
-[work log](../docs/HKS_WORK_LOG.md), [cleanup audit](../docs/HKS_RESULTS_CLEANUP.md)
-and [command reference](../splatting_script/README.md). Historical reports preserve
-retired commands and earlier graph experiments; use this README for current runs.
-The graph support domain, resident selector stack, `native_reference`, the
-fixed-kernel benchmark chain and the graph-era support debugger
-(`utils/support_debug.py`) were removed on 2026-12-12 (see git history).
-Retired whole-object pickle paths need their archived source version; state-dict
-archives alone do not implement training resume.
+Older selection modes, benchmarks and reports were removed to keep this code to one
+method; git history keeps them. Result files from those runs may name modes or options
+that no longer exist.

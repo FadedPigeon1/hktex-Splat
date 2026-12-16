@@ -71,17 +71,12 @@ class SurfaceStageProfiler:
                 for name in ('pre_backward_step', 'post_backward_step'):
                     wrap(controller, name, 'density/'+str(i)+'/'+name)
             dataset=self.trainer.datamodule.train_dataset
-            if hasattr(dataset,'visibility_buffers'):
-                wrap(dataset,'visibility_buffers','camera_rasterization')
-                wrap(dataset, '_check_fixed_mesh', 'camera_raster::fixed_mesh_check')
-                if dataset.raster_backend == 'nvdiffrast':
-                    for method in ('project', 'rasterize', 'decode'):
-                        wrap(dataset.raster, method, 'camera_raster::' + method)
-                if hasattr(dataset,'shade_target'):
-                    wrap(dataset,'shade_target','camera_target_lighting')
-                sampler=getattr(dataset,'target_sampler',None)
-                if sampler is not None:
-                    wrap(sampler,'sample_device' if dataset.raster_backend=='nvdiffrast' else 'sample','camera_target_lookup')
+            wrap(dataset,'visibility_buffers','camera_rasterization')
+            wrap(dataset, '_check_fixed_mesh', 'camera_raster::fixed_mesh_check')
+            for method in ('project', 'rasterize', 'decode'):
+                wrap(dataset.raster, method, 'camera_raster::' + method)
+            wrap(dataset,'shade_target','camera_target_lighting')
+            wrap(dataset.target_sampler,'sample_device','camera_target_lookup')
             yield self
         finally:
             for obj, name, own, original in reversed(saved):
