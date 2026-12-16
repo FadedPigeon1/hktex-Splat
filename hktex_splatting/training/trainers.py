@@ -80,7 +80,7 @@ class RecordedUvTrainer(UvTextureTrainer):
         self.records = []
         lighting = options.get('lighting') or {}
         self.learned_lighting = None
-        if lighting.get('mode') == 'precomputed' and lighting.get('learn'):
+        if lighting.get('mode') == 'relight' and lighting.get('learn'):
             # Per-preset sky SH + light intensities, estimated jointly with the albedo. The
             # inherited loop steps every optimizer in self.optimizers after backward.
             from hktex_splatting.training.learned_lighting import LearnedLighting, activate

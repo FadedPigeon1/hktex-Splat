@@ -94,7 +94,7 @@ def shade_batch(albedo, data, settings, *, backend=None):
             from hktex_splatting.training.material_channels import view_dependent_colour
             return view_dependent_colour(albedo, data['material_raw'], data['material_channels'], data['lighting_view'])
         return albedo
-    if settings['mode'] == 'precomputed':
+    if settings['mode'] == 'relight':
         # Fixed per-pixel shading from the batch (gathered like the target colour):
         # rendered linear radiance = linear albedo * shading. Plain differentiable multiply.
         if 'shading' in data:

@@ -234,7 +234,7 @@ Then train:
 
 ```bash
 python -B -m splatting_script.experiments.train_surface \
-  --preset splat-128 --asset teapot_recon --backend both --lighting precomputed \
+  --preset splat-128 --asset teapot_recon --backend both --lighting relight \
   --lit-datasets experiments/teapot_lit/day experiments/teapot_lit/sunset \
   --relight-eval experiments/teapot_lit/night \
   --execute --output experiments/teapot_relight
@@ -246,7 +246,7 @@ are training presets (each adds its own train views and targets);
 `--relight-eval` folders are held out and used only on the test split.
 `--albedo-eval DIR` names the albedo ground truth (`albedo_128_test.npy`,
 `alpha_128_test.npy`); by default a sibling `albedo/` folder of the first lit
-dataset is used when present. These options require `--lighting precomputed`,
+dataset is used when present. These options require `--lighting relight`,
 `--resolution 128` and no `--image-dataset`; the workflow forwards them to every worker and records file
 hashes in the manifests.
 
@@ -283,7 +283,7 @@ geometry code (truth reproduction, recovery from both starts).
 ```bash
 L=experiments/teapot_lit
 python -B -m splatting_script.experiments.train_surface \
-  --preset splat-128 --asset teapot_recon --backend both --lighting precomputed \
+  --preset splat-128 --asset teapot_recon --backend both --lighting relight \
   --lit-datasets $L/day $L/sunset $L/night --relight-eval $L/overcast $L/golden_hour \
   --learn-lighting on --lighting-sky-l2 1e-4 --albedo-l1 1e-1 \
   --learn-light-geometry on \

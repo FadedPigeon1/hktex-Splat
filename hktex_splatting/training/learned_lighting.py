@@ -1,4 +1,4 @@
-"""Learned lighting for lit-dataset training (--lighting precomputed --learn-lighting on).
+"""Learned lighting for lit-dataset training (--lighting relight --learn-lighting on).
 
 Each training preset p has its own coefficients: 9 sky SH rows (RGB, free sign) and one
 non-negative RGB intensity per light (exp-parametrised). Per pixel the shading is

@@ -151,21 +151,21 @@ def material_channel_list(args):
 
 def lighting_target(args):
     if args.lighting == 'none': return 'original unlit texture RGB'
-    if args.lighting == 'precomputed' and getattr(args, 'material', 'lambert') == 'principled':
+    if args.lighting == 'relight' and getattr(args, 'material', 'lambert') == 'principled':
         return 'Offline linear radiance targets. '+lighting_scope(args)
-    if args.lighting == 'precomputed' and getattr(args, 'learn_light_geometry', 'off') == 'on':
+    if args.lighting == 'relight' and getattr(args, 'learn_light_geometry', 'off') == 'on':
         return ('precomputed lit linear radiance targets (offline renders); model output is linear albedo; rendered = albedo * '
                 '(sky transfer @ learned sky + learned lights with learned directions/positions and re-traced shadows)')
-    if args.lighting == 'precomputed' and getattr(args, 'learn_lighting', 'off') == 'on':
+    if args.lighting == 'relight' and getattr(args, 'learn_lighting', 'off') == 'on':
         return 'precomputed lit linear radiance targets (offline renders); model output is linear albedo; rendered = albedo * (shading basis @ learned per-preset lighting)'
-    if args.lighting == 'precomputed':
+    if args.lighting == 'relight':
         return 'precomputed lit linear radiance targets (offline renders); model output is linear albedo; rendered = albedo * per-pixel shading'
     return 'known-light analytic shading of original texture; not captured or ray-traced ground truth'
 
 
 def lighting_scope(args):
     if args.lighting == 'none': return 'Unlit RGB.'
-    if args.lighting == 'precomputed' and getattr(args, 'material', 'lambert') == 'principled':
+    if args.lighting == 'relight' and getattr(args, 'material', 'lambert') == 'principled':
         settings = lighting_settings(args)
         sky = 'environment map' if args.env_map else 'sky SH'
         return ('Principled material with a base colour field. Per-pixel overrides: '
@@ -174,7 +174,7 @@ def lighting_scope(args):
                 else 'light directions/positions fixed at the truth, shadows traced once')+'). Direct lights: exact GGX/Smith/Schlick; '
                 'sky: PRT diffuse + split-sum glossy approximation (prefiltered sky, Karis DFG, Lagarde specular occlusion). '
                 'Held-out presets are rendered with the learned material under their TRUE lighting; scalar-aligned and unaligned.')
-    if args.lighting == 'precomputed' and getattr(args, 'learn_light_geometry', 'off') == 'on':
+    if args.lighting == 'relight' and getattr(args, 'learn_light_geometry', 'off') == 'on':
         return ('Learned lighting and light geometry: per training preset, sky SH (9x3), light intensities, sun directions and lamp '
                 'positions are estimated jointly with the linear albedo; '
                 + ('geometry starts from a ray-traced candidate search on the training images (light count/type given, '
@@ -183,11 +183,11 @@ def lighting_scope(args):
                    % (args.light_init_deg, args.light_init_offset, args.light_init_seed))
                 + 'shadow rays are re-traced from the estimate every %d updates on the PRT mesh; sky transfer stays '
                 'precomputed. Held-out presets use their ground-truth shading with the scale-aligned albedo.' % args.visibility_refresh)
-    if args.lighting == 'precomputed' and getattr(args, 'learn_lighting', 'off') == 'on':
+    if args.lighting == 'relight' and getattr(args, 'learn_lighting', 'off') == 'on':
         return ('Learned lighting: per training preset, sky SH (9x3) and light intensities are estimated jointly with the linear albedo; '
                 'light directions/positions, shadow masks and sky transfer are precomputed from the mesh. Albedo/lighting share a per-channel '
                 'scale ambiguity; albedo and held-out relit metrics are reported after per-channel least-squares scale alignment to the albedo ground truth.')
-    if args.lighting == 'precomputed':
+    if args.lighting == 'relight':
         return 'Precomputed per-pixel shading multiplies the learned linear albedo (shared by both arms); linear radiance. Lighting is fixed input, not estimated.'
     return 'Shared analytic '+args.lighting+' lighting; linear radiance, known lights, no shadows or indirect light. Not ray traced.'
 
@@ -1383,7 +1383,7 @@ def worker(args):
             checkpoint = dict(format='hktex_full_surface_checkpoint_v1', kernel_count=trainer.model.N_sources,
                 model=cpu_tree(trainer.model.state_dict()), lighting=lighting_settings(args),
                 learned_lighting=trainer.learned_lighting.describe() if getattr(trainer, 'learned_lighting', None) is not None else None,
-                material_color_space='linear_albedo' if args.lighting=='precomputed' else 'srgb', rendered_color_space='srgb' if args.lighting=='none' else 'linear_radiance',
+                material_color_space='linear_albedo' if args.lighting=='relight' else 'srgb', rendered_color_space='srgb' if args.lighting=='none' else 'linear_radiance',
                 optimizers=cpu_tree([o.state_dict() for o in trainer.optimizers]),
                 schedulers=cpu_tree([s.state_dict() for s in trainer.schedulers]),
                 rng=capture_rng(torch, trainer.device), sampler=cpu_tree(sampler_state(data)),
@@ -1497,7 +1497,7 @@ def comparison_markdown(workflow):
         lines[4:4] = ['Kernel budget: `'+workflow['kernel_budget']+'` ('+('main experiment: upstream densification cap, 5x the initial kernels; '
             'kernel counts may differ between arms' if workflow['kernel_budget'] == 'author' else
             'controlled comparison: capped at the initial count, both arms keep the same kernels')+').', '']
-    if workflow.get('lighting', {}).get('mode') == 'precomputed':
+    if workflow.get('lighting', {}).get('mode') == 'relight':
         lighting = workflow['lighting']
         if lighting.get('material') == 'principled':
             sky = 'environment map' if lighting.get('env_map') else 'SH sky'
@@ -1753,14 +1753,14 @@ def main(argv=None):
                         help='NeRF-synthetic folder: train on its train-split images, evaluate on its test split')
     parser.add_argument('--lit-datasets', type=Path, nargs='+', default=None, metavar='DIR',
                         help='Relighting training presets (rgb_linear/alpha/shading .npy at --resolution, identical cameras); '
-                             'each preset contributes its own train views; requires --lighting precomputed')
+                             'each preset contributes its own train views; requires --lighting relight')
     parser.add_argument('--relight-eval', type=Path, nargs='+', default=None, metavar='DIR',
                         help='Held-out lit presets: test-split relit PSNR of the learned albedo times their shading')
     parser.add_argument('--albedo-eval', type=Path, default=None, metavar='DIR',
                         help='Albedo ground truth folder (albedo_R_test.npy, alpha_R_test.npy); default: sibling "albedo" '
                              'of the first --lit-datasets folder when present')
     parser.add_argument('--learn-lighting', choices=('off', 'on'), default='off',
-                        help='With --lighting precomputed: estimate each training preset\'s sky SH and light intensities jointly '
+                        help='With --lighting relight: estimate each training preset\'s sky SH and light intensities jointly '
                              'with the albedo (needs shading_basis files from splatting_script.relighting.shading_maps)')
     parser.add_argument('--lighting-lr', type=float, default=1e-2, help='Adam learning rate of the learned lighting')
     parser.add_argument('--lighting-sky-l2', type=float, default=0., help='Weight of the smooth-sky prior (squared order-2 SH band) in the training loss')
@@ -1821,9 +1821,9 @@ def main(argv=None):
         help='Prefilter grid height for ground-truth envmaps in the relighting evaluation (width 2x)')
     parser.add_argument('--prt-transfer', type=Path, default=ROOT/'experiments/teapot_prt/transfer.npz',
         help='PRT transfer.npz of the lit-dataset mesh (raw space); its mesh is used for shadow rays')
-    parser.add_argument('--lighting', choices=('none','ggx','precomputed'), default='none',
+    parser.add_argument('--lighting', choices=('none','ggx','relight'), default='none',
         help='Optional shared analytic distant light; none preserves unlit RGB. Lit targets/loss use linear radiance, not ray tracing. '
-             'precomputed: the field learns linear albedo, rendered as albedo times per-pixel shading from --lit-datasets')
+             'relight: the field learns linear albedo, rendered as albedo times per-pixel shading from --lit-datasets')
     parser.add_argument('--lighting-backend', choices=('auto','torch'), default='auto',
         help='Shared shader: auto uses fused CUDA float32/fixed geometry; torch retains the independent tensor reference')
     parser.add_argument('--light-direction', nargs=3, type=float, default=(.3,.8,.6), metavar=('X','Y','Z'), help='World-space surface-to-light direction')
@@ -1860,12 +1860,12 @@ def main(argv=None):
         args = parser.parse_args(argv)
     if args.image_dataset and (args.lighting != 'none' or not (args.image_dataset/'transforms_train.json').is_file()):
         parser.error('--image-dataset needs --lighting none and transforms_train.json')
-    lit_requested = (args.lighting == 'precomputed' or args.lit_datasets or args.relight_eval or args.albedo_eval
+    lit_requested = (args.lighting == 'relight' or args.lit_datasets or args.relight_eval or args.albedo_eval
                      or args.learn_lighting == 'on')
     if lit_requested:
-        if (not args.lit_datasets or args.lighting != 'precomputed' or args.image_dataset or args.resolution != 128):
-            parser.error('--lighting precomputed, --lit-datasets, --relight-eval and --albedo-eval go together: they need '
-                         '--lit-datasets, --lighting precomputed, --resolution 128 and no --image-dataset')
+        if (not args.lit_datasets or args.lighting != 'relight' or args.image_dataset or args.resolution != 128):
+            parser.error('--lighting relight, --lit-datasets, --relight-eval and --albedo-eval go together: they need '
+                         '--lit-datasets, --lighting relight, --resolution 128 and no --image-dataset')
         for folder, splits in [(f, ('train', 'test')) for f in args.lit_datasets]+[(f, ('test',)) for f in args.relight_eval or ()]:
             missing = [n for s in splits for n in ['transforms_%s.json' % s]+['%s_%d_%s.npy' % (k, args.resolution, s)
                        for k in ('rgb_linear', 'alpha', 'shading')] if not (folder/n).is_file()]
